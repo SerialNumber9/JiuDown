@@ -1521,7 +1521,7 @@ impl Application {
         });
         settings_group(ui, "下载偏好", |ui| {
             settings_controls(ui, |ui| {
-                numeric(ui, "并发任务", &mut self.core.config.max_tasks, 1, 5);
+                numeric(ui, "并发任务", &mut self.core.config.max_tasks, 1, 16);
                 numeric(
                     ui,
                     "限速 K/s",
@@ -1660,7 +1660,7 @@ impl Application {
                 if en { "Save Settings" } else { "保存设置" }
             };
             if ui.add(primary_button(save)).clicked() {
-                self.core.config.max_tasks = self.core.config.max_tasks.clamp(1, 5);
+                self.core.config.max_tasks = self.core.config.max_tasks.clamp(1, 16);
                 self.core.config.playlist_limit = self.core.config.playlist_limit.clamp(1, 500);
                 self.core.save();
                 self.notice = "设置已保存".to_owned();

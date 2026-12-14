@@ -178,6 +178,41 @@ impl<'a> Transfer<'a> {
         let buffer = &mut buffer[..chunk];
         if let Some(source) = &track.source {
             self.write_indexed(output, track, source, buffer)?;
+        } else if track.protection.is_none() && self.limit == 0 && track.part_count() >= 4 {
+            let all_parts: Vec<_> = parts.collect();
+            for batch in all_parts.chunks(4) {
+                let http = self.http;
+                let link = self.link;
+                let fetched: Vec<Result<Vec<u8>, String>> = std::thread::scope(|scope| {
+                    let handles: Vec<_> = batch
+                        .iter()
+                        .map(|(part, _, _)| {
+                            scope.spawn(move || {
+                                let mut reply = open_part(http, link, part, None, 0)?;
+                                let mut data = Vec::with_capacity(
+                                    reply.length.unwrap_or(0).min(16 * 1024 * 1024) as usize,
+                                );
+                                reply
+                                    .body
+                                    .read_to_end(&mut data)
+                                    .map_err(|err| err.to_string())?;
+                                Ok(data)
+                            })
+                        })
+                        .collect();
+                    handles
+                        .into_iter()
+                        .map(|h| h.join().unwrap_or_else(|_| Err("分片下载线程异常".to_owned())))
+                        .collect()
+                });
+                for ((_, kind, _), result) in batch.iter().zip(fetched) {
+                    let data = result.map_err(|error| self.invalid(&error))?;
+                    let len = data.len() as u64;
+                    let mut cursor = std::io::Cursor::new(data);
+                    self.copy(output, &mut cursor, *kind, Some(len), buffer)?;
+                    self.finish_part();
+                }
+            }
         } else {
             let mut encrypted = track
                 .protection

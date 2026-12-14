@@ -28,7 +28,10 @@ pub(super) struct Request {
 pub(super) fn start(events: Sender<Event>) -> SyncSender<Request> {
     let (queue, pending) = mpsc::sync_channel::<Request>(512);
     let pending = Arc::new(Mutex::new(pending));
-    for _ in 0..2 {
+    let workers = thread::available_parallelism()
+        .map(|n| (n.get() / 2).clamp(2, 6))
+        .unwrap_or(2);
+    for _ in 0..workers {
         let pending = pending.clone();
         let events = events.clone();
         thread::spawn(move || {
