@@ -59,6 +59,9 @@ pub fn discover(url: &str, config: &Config, ytdlp: &Path) -> Result<PageManifest
                 }
             }
             Err(err) => {
+                if err.contains("未完成 X 登录") {
+                    return Err(err);
+                }
                 errors.push(err);
                 need_fallback = true;
             }

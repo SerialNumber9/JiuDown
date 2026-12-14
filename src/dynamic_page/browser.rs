@@ -164,9 +164,6 @@ fn open_dir(proxy: &str, profile_dir: &Path, headless: bool) -> Result<Browser, 
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    if headless {
-        command.arg("--no-startup-window");
-    }
     let mut process = process::spawn_owned(command)?;
     let deadline = Instant::now() + Duration::from_secs(12);
     let (port, path) = loop {
