@@ -26,7 +26,7 @@ mod x_profile;
 
 fn main() -> eframe::Result {
     if !paths::portable() {
-        shortcut::install();
+        std::thread::spawn(shortcut::install);
     }
     ui::run()
 }

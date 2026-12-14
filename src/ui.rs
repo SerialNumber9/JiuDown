@@ -269,13 +269,7 @@ impl Application {
         let config = core::load_config();
         let core = Core::new(sender, config);
         let records = load_records(&core.root());
-        let log_preview = std::fs::read_to_string(paths::logs().join("app.log"))
-            .unwrap_or_default()
-            .lines()
-            .rev()
-            .take(4)
-            .collect::<Vec<_>>()
-            .join("\n");
+        let log_preview = read_log_tail(&paths::logs().join("app.log"), 4, 8192);
         let tray = icon.and_then(|icon| Tray::new(icon).ok());
         core::log(&core.root(), "启动");
         context.egui_ctx.set_theme(egui::Theme::Light);
@@ -2140,6 +2134,42 @@ fn short(text: &str, limit: usize) -> String {
     )
 }
 
+fn read_log_tail(path: &std::path::Path, max_lines: usize, max_bytes: u64) -> String {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return String::new();
+    };
+    let Ok(len) = file.metadata().map(|meta| meta.len()) else {
+        return String::new();
+    };
+    if len == 0 || max_lines == 0 || max_bytes == 0 {
+        return String::new();
+    }
+    let start = len.saturating_sub(max_bytes);
+    if start > 0 && file.seek(SeekFrom::Start(start)).is_err() {
+        return String::new();
+    }
+    let mut buf = Vec::with_capacity((len - start) as usize);
+    if file.read_to_end(&mut buf).is_err() {
+        return String::new();
+    }
+    let slice = if start > 0 {
+        match buf.iter().position(|&b| b == b'\n') {
+            Some(pos) if pos + 1 < buf.len() => &buf[pos + 1..],
+            _ => &buf[..],
+        }
+    } else {
+        &buf[..]
+    };
+    String::from_utf8_lossy(slice)
+        .lines()
+        .rev()
+        .take(max_lines)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn load_records(root: &std::path::Path) -> Vec<String> {
     let _ = root;
     std::fs::read_to_string(paths::data().join("records.json"))
@@ -2316,5 +2346,31 @@ mod tests {
         assert_eq!(urls.len(), 2);
         assert_eq!(urls[0], "https://example.com/v/1?x=2");
         assert_eq!(urls[1], "https://example.com/gallery");
+    }
+
+    #[test]
+    fn read_log_tail_reads_only_bounded_suffix_lines() {
+        use std::io::Write;
+
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        for idx in 1..=500 {
+            writeln!(file, "line-{idx:04} 日志内容 padding-padding-padding").unwrap();
+        }
+        file.flush().unwrap();
+
+        let tail = read_log_tail(file.path(), 4, 8192);
+        let lines: Vec<&str> = tail.lines().collect();
+        assert_eq!(lines.len(), 4);
+        assert!(lines[0].starts_with("line-0500 "));
+        assert!(lines[1].starts_with("line-0499 "));
+        assert!(lines[2].starts_with("line-0498 "));
+        assert!(lines[3].starts_with("line-0497 "));
+
+        // Also verify small window drops partial leading line cleanly
+        let small = read_log_tail(file.path(), 2, 128);
+        let small_lines: Vec<&str> = small.lines().collect();
+        assert_eq!(small_lines.len(), 2);
+        assert!(small_lines[0].starts_with("line-0500 "));
+        assert!(small_lines[1].starts_with("line-0499 "));
     }
 }

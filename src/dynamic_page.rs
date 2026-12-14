@@ -53,6 +53,7 @@ struct PooledBrowser {
     browser: browser::Browser,
     proxy: String,
     profile_dir: std::path::PathBuf,
+    last_used: Instant,
 }
 
 // SAFETY: PooledBrowser is only ever accessed while holding X_BROWSER_POOL;
@@ -60,6 +61,54 @@ struct PooledBrowser {
 unsafe impl Send for PooledBrowser {}
 
 static X_BROWSER_POOL: std::sync::Mutex<Option<PooledBrowser>> = std::sync::Mutex::new(None);
+const X_BROWSER_IDLE_TIMEOUT: Duration = Duration::from_secs(150);
+const X_BROWSER_REAPER_INTERVAL: Duration = Duration::from_secs(30);
+static X_BROWSER_REAPER_STARTED: std::sync::Once = std::sync::Once::new();
+
+fn is_idle_expired(last_used: Instant, now: Instant, timeout: Duration) -> bool {
+    now.saturating_duration_since(last_used) >= timeout
+}
+
+fn ensure_x_browser_reaper() {
+    X_BROWSER_REAPER_STARTED.call_once(|| {
+        let _ = std::thread::Builder::new()
+            .name("x-browser-reaper".to_owned())
+            .spawn(|| loop {
+                std::thread::sleep(X_BROWSER_REAPER_INTERVAL);
+                let expired = {
+                    let mut pool = X_BROWSER_POOL
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    let should_reap = pool.as_ref().is_some_and(|pooled| {
+                        is_idle_expired(pooled.last_used, Instant::now(), X_BROWSER_IDLE_TIMEOUT)
+                    });
+                    if should_reap {
+                        pool.take()
+                    } else {
+                        None
+                    }
+                };
+                if let Some(mut pooled) = expired {
+                    pooled.browser.close();
+                    drop(pooled);
+                }
+            });
+    });
+}
+
+#[allow(dead_code)]
+pub(crate) fn shutdown_x_browser_pool() {
+    let existing = {
+        let mut pool = X_BROWSER_POOL
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        pool.take()
+    };
+    if let Some(mut pooled) = existing {
+        pooled.browser.close();
+        drop(pooled);
+    }
+}
 
 fn is_browser_alive(cdp: &mut cdp::Connection) -> bool {
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -116,6 +165,7 @@ fn ensure_pooled_x_browser<'a>(
             browser,
             proxy: config.proxy.clone(),
             profile_dir: profile_dir.to_path_buf(),
+            last_used: Instant::now(),
         });
     }
 
@@ -141,10 +191,14 @@ fn ensure_pooled_x_browser<'a>(
             browser,
             proxy: config.proxy.clone(),
             profile_dir: profile_dir.to_path_buf(),
+            last_used: Instant::now(),
         });
     }
 
-    Ok(pool.as_mut().expect("pooled browser initialized"))
+    ensure_x_browser_reaper();
+    let pooled = pool.as_mut().expect("pooled browser initialized");
+    pooled.last_used = Instant::now();
+    Ok(pooled)
 }
 
 pub(crate) fn capture_x_session_seed(
@@ -162,6 +216,8 @@ pub(crate) fn capture_x_session_seed(
         if let Some(mut dead) = pool.take() {
             dead.browser.close();
         }
+    } else if let Some(pooled) = pool.as_mut() {
+        pooled.last_used = Instant::now();
     }
     result
 }
@@ -945,5 +1001,23 @@ mod tests {
         }
         let page = page.unwrap();
         println!("JIUDOWN_MANIFEST {}", serde_json::to_string(&page).unwrap());
+    }
+
+    #[test]
+    fn x_browser_idle_expiry() {
+        let base = Instant::now();
+        let timeout = X_BROWSER_IDLE_TIMEOUT;
+        assert!(!is_idle_expired(base, base, timeout));
+        assert!(!is_idle_expired(
+            base,
+            base + timeout - Duration::from_secs(1),
+            timeout
+        ));
+        assert!(is_idle_expired(base, base + timeout, timeout));
+        assert!(is_idle_expired(
+            base,
+            base + timeout + Duration::from_secs(30),
+            timeout
+        ));
     }
 }
