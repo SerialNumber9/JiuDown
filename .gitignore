@@ -1,0 +1,14 @@
+/target
+/data
+/components
+/logs
+/Download
+/TEMP
+/build
+/dist
+/bin
+*.part
+*.tmp
+__pycache__/
+*.pyc
+*.pyo

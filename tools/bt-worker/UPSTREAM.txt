@@ -1,0 +1,4 @@
+This helper incorporates anacrolix/torrent v1.62.0 under MPL-2.0.
+The corresponding unmodified upstream source is available at:
+https://github.com/anacrolix/torrent/tree/v1.62.0
+See anacrolix-torrent-LICENSE.txt for the license.

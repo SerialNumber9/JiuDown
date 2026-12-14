@@ -1,0 +1,757 @@
+use std::{collections::HashSet, path::Path, time::Duration};
+
+use scraper::{Html, Selector};
+use serde_json::Value;
+use url::Url;
+
+use crate::{
+    dynamic_page::{BrowserCookie, XGraphqlSeed},
+    model::{Config, PageManifest, PageResource},
+    page_resources::{Category, Focus},
+    paths, process, routing, runtime,
+};
+
+const DESKTOP_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const X_WEB_BEARER: &str = "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
+const X_MAX_RESOURCES: usize = 2000;
+const X_MAX_GRAPHQL_PAGES: usize = 200;
+
+pub(crate) fn discover(url: &str, config: &Config, ytdlp: &Path) -> Result<PageManifest, String> {
+    let parsed = Url::parse(url).map_err(|_| "无效的 X 主页链接".to_owned())?;
+    let username = routing::x_profile_username(&parsed)
+        .ok_or_else(|| "未能识别 X 博主用户名".to_owned())?;
+    let profile_url = format!("https://x.com/{username}");
+    let media_url = format!("https://x.com/{username}/media");
+
+    let mut collector = MediaCollector::new(&username, &profile_url);
+    let mut errors: Vec<String> = Vec::new();
+    let cookies = extract_x_cookies(ytdlp, config).unwrap_or_default();
+
+    if !cookies.is_empty() {
+        for target in [&media_url, &profile_url] {
+            match crate::dynamic_page::capture_x_profile(target, config, &cookies) {
+                Ok((graphql_bodies, dom_urls)) => {
+                    for body in graphql_bodies {
+                        if let Ok(json) = serde_json::from_str::<Value>(&body) {
+                            collector.collect_json(&json);
+                        }
+                    }
+                    for raw in dom_urls {
+                        collector.add_raw_url(&raw);
+                    }
+                }
+                Err(err) => errors.push(err),
+            }
+            if !collector.resources.is_empty() {
+                break;
+            }
+        }
+    } else {
+        // Use an isolated persistent browser profile so the user never needs to close
+        // their currently running Edge/Chrome browser to scrape X profiles.
+        let profile_dir = paths::data().join("x-profile");
+        let mut need_fallback = false;
+        match crate::dynamic_page::capture_x_session_seed(&media_url, config, &profile_dir) {
+            Ok(seed) => {
+                if let Err(err) = paginate_graphql(&seed, config, &mut collector) {
+                    errors.push(err);
+                    need_fallback = true;
+                }
+            }
+            Err(err) => {
+                errors.push(err);
+                need_fallback = true;
+            }
+        }
+        if need_fallback && collector.resources.len() < X_MAX_RESOURCES {
+            for target in [&media_url, &profile_url] {
+                match crate::dynamic_page::capture_x_profile_persistent(
+                    &[target],
+                    config,
+                    &profile_dir,
+                ) {
+                    Ok((graphql_bodies, dom_urls)) => {
+                        for body in graphql_bodies {
+                            if let Ok(json) = serde_json::from_str::<Value>(&body) {
+                                collector.collect_json(&json);
+                            }
+                        }
+                        for raw in dom_urls {
+                            collector.add_raw_url(&raw);
+                        }
+                    }
+                    Err(err) => errors.push(err),
+                }
+                if !collector.resources.is_empty() {
+                    break;
+                }
+            }
+        }
+    }
+
+    if collector.resources.is_empty() {
+        match fetch_syndication(&username, config) {
+            Ok(html) => {
+                if let Some(json) = extract_next_data(&html) {
+                    collector.collect_json(&json);
+                }
+            }
+            Err(err) => errors.push(err),
+        }
+    }
+
+    if collector.resources.is_empty() {
+        let detail = if errors.is_empty() {
+            "该博主主页未发现可下载的图片或视频。".to_owned()
+        } else {
+            format!(
+                "未能抓取 @{username} 的帖子媒体，请检查网络/代理设置或登录状态。\n{}",
+                errors.join("\n")
+            )
+        };
+        return Err(detail);
+    }
+
+    let title = match collector.display_name {
+        Some(name) if !name.is_empty() => format!("{name} (@{username})"),
+        _ => format!("@{username}"),
+    };
+    let folder = safe_folder_name(&title, &username);
+    let primary_count = collector.resources.len();
+    Ok(PageManifest {
+        focus: Focus::Auto,
+        primary_count,
+        title,
+        folder: Some(folder),
+        resources: collector.resources,
+        truncated: collector.truncated,
+    })
+}
+
+fn safe_folder_name(title: &str, username: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.');
+    if trimmed.is_empty() {
+        format!("@{username}")
+    } else {
+        trimmed.chars().take(80).collect()
+    }
+}
+
+fn extract_x_cookies(ytdlp: &Path, config: &Config) -> Result<Vec<BrowserCookie>, String> {
+    if config.cookie_browser == "不使用" {
+        return Ok(Vec::new());
+    }
+    if !runtime::available(ytdlp) {
+        return Err("视频解析组件缺失，无法读取浏览器登录状态，可通过顶部的「安装」补齐".to_owned());
+    }
+    let prepared = runtime::prepare(ytdlp)?;
+    let temp = tempfile::NamedTempFile::new().map_err(|err| err.to_string())?;
+    let cookie_path = temp.path().to_path_buf();
+    let mut cmd = process::command(&prepared);
+    cmd.args(["--ignore-config", "--no-warnings", "--skip-download", "--no-playlist"])
+        .arg("--cookies-from-browser")
+        .arg(&config.cookie_browser)
+        .arg("--cookies")
+        .arg(&cookie_path)
+        .arg("https://x.com/robots.txt");
+    if !config.proxy.is_empty() {
+        cmd.arg("--proxy").arg(&config.proxy);
+    }
+    let output = process::capture(cmd, None, Duration::from_secs(15), 2 * 1024 * 1024);
+    let text = std::fs::read_to_string(&cookie_path).unwrap_or_default();
+    drop(temp);
+    let cookies = parse_netscape_x_cookies(&text);
+    if cookies.iter().any(|c| c.name == "auth_token") {
+        return Ok(cookies);
+    }
+    let _ = output;
+    Ok(Vec::new())
+}
+
+fn parse_netscape_x_cookies(text: &str) -> Vec<BrowserCookie> {
+    let mut cookies = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || (trimmed.starts_with('#') && !trimmed.starts_with("#HttpOnly_")) {
+            continue;
+        }
+        let clean = trimmed.strip_prefix("#HttpOnly_").unwrap_or(trimmed);
+        let cols: Vec<&str> = clean.split('\t').collect();
+        if cols.len() < 7 {
+            continue;
+        }
+        let domain = cols[0];
+        let bare = domain.trim_start_matches('.');
+        if !(routing::host_matches(bare, "x.com") || routing::host_matches(bare, "twitter.com")) {
+            continue;
+        }
+        let path = cols[2];
+        let secure = cols[3].eq_ignore_ascii_case("true");
+        let expires = cols[4].parse::<f64>().unwrap_or(0.0);
+        let name = cols[5];
+        let value = cols[6];
+        if name.is_empty() {
+            continue;
+        }
+        cookies.push(BrowserCookie {
+            name: name.to_owned(),
+            value: value.to_owned(),
+            domain: domain.to_owned(),
+            path: path.to_owned(),
+            secure,
+            expires,
+        });
+    }
+    cookies
+}
+
+fn paginate_graphql(
+    seed: &XGraphqlSeed,
+    config: &Config,
+    collector: &mut MediaCollector,
+) -> Result<(), String> {
+    let first_json: Value = serde_json::from_str(&seed.first_body)
+        .map_err(|err| format!("解析 X GraphQL 首页响应失败：{err}"))?;
+    collector.collect_json(&first_json);
+    if collector.resources.len() >= X_MAX_RESOURCES {
+        return Ok(());
+    }
+
+    let mut next_cursor = extract_bottom_cursor(&first_json);
+    if next_cursor.is_none() {
+        return Ok(());
+    }
+
+    let mut builder = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .user_agent(DESKTOP_UA);
+    if !config.proxy.is_empty() {
+        let proxy = reqwest::Proxy::all(&config.proxy).map_err(|err| err.to_string())?;
+        builder = builder.proxy(proxy);
+    }
+    let client = builder.build().map_err(|err| err.to_string())?;
+    let auth_header = format!("Bearer {X_WEB_BEARER}");
+    let cookie_header = format!("auth_token={}; ct0={}", seed.auth_token, seed.ct0);
+
+    let mut seen_cursors: HashSet<String> = HashSet::new();
+    for _ in 0..X_MAX_GRAPHQL_PAGES {
+        let Some(cursor) = next_cursor.take() else {
+            break;
+        };
+        if !seen_cursors.insert(cursor.clone()) {
+            break;
+        }
+        if collector.resources.len() >= X_MAX_RESOURCES {
+            break;
+        }
+
+        let page_url = with_cursor_variable(&seed.request_url, &cursor)?;
+        let response = client
+            .get(&page_url)
+            .header("Authorization", &auth_header)
+            .header("x-csrf-token", &seed.ct0)
+            .header("x-twitter-auth-type", "OAuth2Session")
+            .header("x-twitter-active-user", "yes")
+            .header("Cookie", &cookie_header)
+            .header("Accept", "*/*")
+            .header("Referer", &collector.referer)
+            .send()
+            .map_err(|err| format!("请求 X GraphQL 分页失败：{err}"))?;
+
+        if !response.status().is_success() {
+            return Err(format!(
+                "X GraphQL 分页返回 HTTP {}",
+                response.status().as_u16()
+            ));
+        }
+        let body = response
+            .text()
+            .map_err(|err| format!("读取 X GraphQL 分页响应失败：{err}"))?;
+        let json: Value = serde_json::from_str(&body)
+            .map_err(|err| format!("解析 X GraphQL 分页响应失败：{err}"))?;
+
+        let before = collector.resources.len();
+        collector.collect_json(&json);
+        if collector.resources.len() == before || collector.resources.len() >= X_MAX_RESOURCES {
+            break;
+        }
+
+        next_cursor = extract_bottom_cursor(&json);
+        std::thread::sleep(Duration::from_millis(150));
+    }
+
+    Ok(())
+}
+
+fn extract_bottom_cursor(value: &Value) -> Option<String> {
+    match value {
+        Value::Object(map) => {
+            if let Some(entry_id) = map.get("entryId").and_then(Value::as_str)
+                && entry_id.starts_with("cursor-bottom-")
+            {
+                let cursor = map
+                    .get("content")
+                    .and_then(|c| c.get("value"))
+                    .and_then(Value::as_str)
+                    .or_else(|| map.get("value").and_then(Value::as_str));
+                if let Some(val) = cursor
+                    && !val.is_empty()
+                {
+                    return Some(val.to_owned());
+                }
+            }
+            for child in map.values() {
+                if let Some(found) = extract_bottom_cursor(child) {
+                    return Some(found);
+                }
+            }
+            None
+        }
+        Value::Array(items) => {
+            for child in items {
+                if let Some(found) = extract_bottom_cursor(child) {
+                    return Some(found);
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+fn with_cursor_variable(request_url: &str, cursor: &str) -> Result<String, String> {
+    let mut url = Url::parse(request_url).map_err(|err| format!("无效的 GraphQL URL：{err}"))?;
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut updated = false;
+    for (k, v) in url.query_pairs() {
+        if k == "variables" {
+            let mut vars: Value = serde_json::from_str(&v)
+                .map_err(|err| format!("解析 GraphQL variables 失败：{err}"))?;
+            let obj = vars
+                .as_object_mut()
+                .ok_or_else(|| "GraphQL variables 不是 JSON 对象".to_owned())?;
+            obj.insert("cursor".to_owned(), Value::String(cursor.to_owned()));
+            let serialized = serde_json::to_string(&vars)
+                .map_err(|err| format!("序列化 GraphQL variables 失败：{err}"))?;
+            pairs.push((k.into_owned(), serialized));
+            updated = true;
+        } else {
+            pairs.push((k.into_owned(), v.into_owned()));
+        }
+    }
+    if !updated {
+        return Err("GraphQL URL 缺少 variables 参数".to_owned());
+    }
+    url.query_pairs_mut().clear().extend_pairs(pairs);
+    Ok(url.into())
+}
+
+fn fetch_syndication(username: &str, config: &Config) -> Result<String, String> {
+    let mut builder = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .user_agent(DESKTOP_UA);
+    if !config.proxy.is_empty() {
+        let proxy = reqwest::Proxy::all(&config.proxy).map_err(|err| err.to_string())?;
+        builder = builder.proxy(proxy);
+    }
+    let client = builder.build().map_err(|err| err.to_string())?;
+    let endpoint = format!("https://syndication.twitter.com/srv/timeline-profile/screen-name/{username}");
+    let response = client
+        .get(&endpoint)
+        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .send()
+        .map_err(|err| format!("请求 X 公开时间线失败：{err}"))?;
+    if !response.status().is_success() {
+        return Err(format!("X 公开时间线返回 HTTP {}", response.status().as_u16()));
+    }
+    response
+        .text()
+        .map_err(|err| format!("读取 X 公开时间线失败：{err}"))
+}
+
+fn extract_next_data(html: &str) -> Option<Value> {
+    let document = Html::parse_document(html);
+    let selector = Selector::parse("script#__NEXT_DATA__").ok()?;
+    let script = document.select(&selector).next()?;
+    let text = script.text().collect::<String>();
+    serde_json::from_str(&text).ok()
+}
+
+struct MediaCollector {
+    username: String,
+    referer: String,
+    display_name: Option<String>,
+    seen: HashSet<String>,
+    resources: Vec<PageResource>,
+    truncated: bool,
+}
+
+impl MediaCollector {
+    fn new(username: &str, referer: &str) -> Self {
+        Self {
+            username: username.to_owned(),
+            referer: referer.to_owned(),
+            display_name: None,
+            seen: HashSet::new(),
+            resources: Vec::new(),
+            truncated: false,
+        }
+    }
+
+    fn collect_json(&mut self, value: &Value) {
+        match value {
+            Value::Object(map) => {
+                if self.display_name.is_none()
+                    && let Some(screen) = map.get("screen_name").and_then(Value::as_str)
+                    && screen.eq_ignore_ascii_case(&self.username)
+                    && let Some(name) = map.get("name").and_then(Value::as_str)
+                    && !name.trim().is_empty()
+                {
+                    self.display_name = Some(name.trim().to_owned());
+                }
+                if let Some(media_list) = map
+                    .get("extended_entities")
+                    .and_then(|e| e.get("media"))
+                    .and_then(Value::as_array)
+                {
+                    for item in media_list {
+                        self.collect_media_item(item);
+                    }
+                } else if let Some(media_list) = map
+                    .get("entities")
+                    .and_then(|e| e.get("media"))
+                    .and_then(Value::as_array)
+                {
+                    for item in media_list {
+                        self.collect_media_item(item);
+                    }
+                }
+                for child in map.values() {
+                    self.collect_json(child);
+                }
+            }
+            Value::Array(items) => {
+                for child in items {
+                    self.collect_json(child);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_media_item(&mut self, item: &Value) {
+        let media_type = item
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("photo");
+        match media_type {
+            "video" | "animated_gif" => {
+                if let Some(best_url) = best_video_variant(item) {
+                    self.push_resource(best_url, "video", Category::Video);
+                }
+            }
+            _ => {
+                if let Some(raw_url) = item
+                    .get("media_url_https")
+                    .or_else(|| item.get("media_url"))
+                    .and_then(Value::as_str)
+                {
+                    let orig = upgrade_pbs_image(raw_url);
+                    self.push_resource(orig, "image", Category::Image);
+                }
+            }
+        }
+    }
+
+    fn add_raw_url(&mut self, raw: &str) {
+        let Ok(parsed) = Url::parse(raw) else {
+            return;
+        };
+        let host = parsed.host_str().unwrap_or_default();
+        if host.eq_ignore_ascii_case("pbs.twimg.com") && parsed.path().starts_with("/media/") {
+            let orig = upgrade_pbs_image(raw);
+            self.push_resource(orig, "image", Category::Image);
+        } else if host.eq_ignore_ascii_case("video.twimg.com")
+            && (parsed.path().ends_with(".mp4") || parsed.path().ends_with(".m3u8"))
+        {
+            self.push_resource(raw.to_owned(), "video", Category::Video);
+        }
+    }
+
+    fn push_resource(&mut self, url: String, kind: &str, category: Category) {
+        let key = canonical_media_key(&url);
+        if !self.seen.insert(key) {
+            return;
+        }
+        if self.resources.len() >= X_MAX_RESOURCES {
+            self.truncated = true;
+            return;
+        }
+        let index = self.resources.len() + 1;
+        let ext = guess_extension(&url, kind);
+        let name = format!("@{}_{:03}.{}", self.username, index, ext);
+        self.resources.push(PageResource {
+            category: Some(category),
+            url,
+            name,
+            kind: kind.to_owned(),
+            referer: self.referer.clone(),
+            selected: true,
+        });
+    }
+}
+
+fn best_video_variant(item: &Value) -> Option<String> {
+    let variants = item
+        .get("video_info")?
+        .get("variants")?
+        .as_array()?;
+    variants
+        .iter()
+        .filter(|v| {
+            v.get("content_type")
+                .and_then(Value::as_str)
+                .is_some_and(|ct| ct.eq_ignore_ascii_case("video/mp4"))
+        })
+        .filter_map(|v| {
+            let url = v.get("url").and_then(Value::as_str)?;
+            let bitrate = v.get("bitrate").and_then(Value::as_u64).unwrap_or(0);
+            Some((bitrate, url.to_owned()))
+        })
+        .max_by_key(|(bitrate, _)| *bitrate)
+        .map(|(_, url)| url)
+}
+
+fn upgrade_pbs_image(raw: &str) -> String {
+    let Ok(mut url) = Url::parse(raw) else {
+        return raw.to_owned();
+    };
+    if !url
+        .host_str()
+        .is_some_and(|host| host.eq_ignore_ascii_case("pbs.twimg.com"))
+    {
+        return raw.to_owned();
+    }
+    let mut format = None;
+    for (k, v) in url.query_pairs() {
+        if k == "format" && !v.is_empty() {
+            format = Some(v.into_owned());
+            break;
+        }
+    }
+    if let Some(fmt) = format {
+        url.set_query(Some(&format!("format={fmt}&name=orig")));
+    } else {
+        url.set_query(Some("name=orig"));
+    }
+    url.into()
+}
+
+fn canonical_media_key(raw: &str) -> String {
+    let Ok(mut url) = Url::parse(raw) else {
+        return raw.to_owned();
+    };
+    url.set_fragment(None);
+    if url
+        .host_str()
+        .is_some_and(|host| host.eq_ignore_ascii_case("pbs.twimg.com"))
+    {
+        url.set_query(None);
+    }
+    url.into()
+}
+
+fn guess_extension(raw: &str, kind: &str) -> String {
+    if let Ok(url) = Url::parse(raw) {
+        for (k, v) in url.query_pairs() {
+            if k == "format" && !v.is_empty() {
+                return v.to_ascii_lowercase();
+            }
+        }
+        if let Some(ext) = routing::suffix(&url) {
+            return ext;
+        }
+    }
+    if kind == "video" {
+        "mp4".to_owned()
+    } else {
+        "jpg".to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_photos_and_highest_bitrate_video_with_dedup() {
+        let sample = serde_json::json!({
+            "props": {
+                "pageProps": {
+                    "timeline": {
+                        "entries": [
+                            {
+                                "content": {
+                                    "tweet": {
+                                        "user": {
+                                            "name": "Sample Creator",
+                                            "screen_name": "sample_user"
+                                        },
+                                        "extended_entities": {
+                                            "media": [
+                                                {
+                                                    "type": "photo",
+                                                    "media_url_https": "https://pbs.twimg.com/media/ABC123.jpg"
+                                                },
+                                                {
+                                                    "type": "video",
+                                                    "video_info": {
+                                                        "variants": [
+                                                            {
+                                                                "content_type": "application/x-mpegURL",
+                                                                "url": "https://video.twimg.com/ext_tw_video/1/pl/master.m3u8"
+                                                            },
+                                                            {
+                                                                "bitrate": 256000,
+                                                                "content_type": "video/mp4",
+                                                                "url": "https://video.twimg.com/ext_tw_video/1/pu/vid/320x180/low.mp4"
+                                                            },
+                                                            {
+                                                                "bitrate": 2176000,
+                                                                "content_type": "video/mp4",
+                                                                "url": "https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/high.mp4"
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+
+        let mut collector = MediaCollector::new("sample_user", "https://x.com/sample_user");
+        collector.collect_json(&sample);
+        // Duplicate image with different size query should be deduplicated.
+        collector.add_raw_url("https://pbs.twimg.com/media/ABC123.jpg?name=small");
+
+        assert_eq!(collector.display_name.as_deref(), Some("Sample Creator"));
+        assert_eq!(collector.resources.len(), 2);
+        assert_eq!(
+            collector.resources[0].url,
+            "https://pbs.twimg.com/media/ABC123.jpg?name=orig"
+        );
+        assert_eq!(collector.resources[0].kind, "image");
+        assert!(collector.resources[0].selected);
+        assert_eq!(
+            collector.resources[1].url,
+            "https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/high.mp4"
+        );
+        assert_eq!(collector.resources[1].kind, "video");
+        assert!(collector.resources[1].selected);
+    }
+
+    #[test]
+    fn extracts_bottom_cursor_from_graphql_response() {
+        let nested = serde_json::json!({
+            "data": {
+                "user": {
+                    "result": {
+                        "timeline_v2": {
+                            "timeline": {
+                                "instructions": [
+                                    {
+                                        "type": "TimelineAddEntries",
+                                        "entries": [
+                                            {
+                                                "entryId": "cursor-top-123",
+                                                "content": { "value": "TOP_CURSOR" }
+                                            },
+                                            {
+                                                "entryId": "cursor-bottom-456",
+                                                "content": { "value": "BOTTOM_CURSOR_TOKEN" }
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        assert_eq!(
+            extract_bottom_cursor(&nested).as_deref(),
+            Some("BOTTOM_CURSOR_TOKEN")
+        );
+
+        let direct_value = serde_json::json!({
+            "entries": [
+                {
+                    "entryId": "cursor-bottom-789",
+                    "value": "DIRECT_CURSOR_TOKEN"
+                }
+            ]
+        });
+        assert_eq!(
+            extract_bottom_cursor(&direct_value).as_deref(),
+            Some("DIRECT_CURSOR_TOKEN")
+        );
+
+        let missing = serde_json::json!({
+            "entries": [
+                { "entryId": "cursor-top-123", "content": { "value": "TOP_ONLY" } }
+            ]
+        });
+        assert_eq!(extract_bottom_cursor(&missing), None);
+    }
+
+    #[test]
+    fn updates_cursor_variable_in_graphql_url() {
+        let initial_url = "https://x.com/i/api/graphql/abc123/UserMedia?variables=%7B%22userId%22%3A%2242%22%2C%22count%22%3A20%7D&features=%7B%22rweb_video_screen_enabled%22%3Atrue%7D";
+        let updated = with_cursor_variable(initial_url, "CURSOR_PAGE_2").unwrap();
+        let parsed = Url::parse(&updated).unwrap();
+        let mut vars_raw = None;
+        let mut features_raw = None;
+        for (k, v) in parsed.query_pairs() {
+            if k == "variables" {
+                vars_raw = Some(v.into_owned());
+            } else if k == "features" {
+                features_raw = Some(v.into_owned());
+            }
+        }
+        let vars: Value = serde_json::from_str(vars_raw.as_deref().unwrap()).unwrap();
+        assert_eq!(vars["userId"], "42");
+        assert_eq!(vars["count"], 20);
+        assert_eq!(vars["cursor"], "CURSOR_PAGE_2");
+        assert_eq!(
+            features_raw.as_deref(),
+            Some("{\"rweb_video_screen_enabled\":true}")
+        );
+
+        // Updating an already-present cursor should overwrite it cleanly.
+        let updated_again = with_cursor_variable(&updated, "CURSOR_PAGE_3").unwrap();
+        let parsed_again = Url::parse(&updated_again).unwrap();
+        let vars_again_raw = parsed_again
+            .query_pairs()
+            .find(|(k, _)| k == "variables")
+            .map(|(_, v)| v.into_owned())
+            .unwrap();
+        let vars_again: Value = serde_json::from_str(&vars_again_raw).unwrap();
+        assert_eq!(vars_again["cursor"], "CURSOR_PAGE_3");
+    }
+}

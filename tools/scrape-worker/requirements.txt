@@ -1,0 +1,2 @@
+scrapling[fetchers]==0.5.1
+pyinstaller==6.19.0
