@@ -2,7 +2,7 @@
     [string] $Project = (Split-Path -Parent $PSScriptRoot),
     [string] $Out = (Join-Path $Project 'dist'),
     [string] $Go = '',
-    [string] $Version = '0.1.0',
+    [string] $Version = '0.1.1',
     [switch] $IncludeScrapling
 )
 
