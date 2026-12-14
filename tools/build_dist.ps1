@@ -138,8 +138,8 @@ $common = @(
     "/r:$ref\System.IO.Compression.dll", "/r:$ref\System.IO.Compression.FileSystem.dll"
 )
 
-$setupName = "JiuDown-v$Version-Setup.exe"
-$portableName = "JiuDown-v$Version-Portable.exe"
+$setupName = "JiuDown-v$Version-windows-x64-Setup.exe"
+$portableName = "JiuDown-v$Version-windows-x64-Portable.exe"
 
 Write-Host "编译安装版 $setupName…"
 $installer = Join-Path $out $setupName
