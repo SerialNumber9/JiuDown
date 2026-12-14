@@ -9,7 +9,7 @@ use jiudown::{
     core::{self, Core, Event},
     magnet_search,
     model::{Link, State, Task},
-    paths, routing, x_profile,
+    paths, pixiv, routing, x_profile,
 };
 use serde_json::{Value, json};
 
@@ -71,7 +71,7 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
     match command {
         "help" | "--help" | "-h" => Ok(json!({
             "binary": "jiudown-cli",
-            "commands": ["help", "doctor", "probe", "x-profile", "magnet-search", "get"],
+            "commands": ["help", "doctor", "probe", "x-profile", "pixiv", "magnet-search", "get"],
             "flags": ["--out <dir>", "--proxy <url>"],
         })),
         "doctor" => {
@@ -90,6 +90,13 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             let url = routing::first_url(&raw).unwrap_or(raw);
             let ytdlp = paths::bin().join(paths::bin_name("yt-dlp"));
             let manifest = x_profile::discover(&url, &config, &ytdlp)?;
+            serde_json::to_value(manifest).map_err(|e| e.to_string())
+        }
+        "pixiv" => {
+            let raw = positional(rest)
+                .ok_or_else(|| "Pixiv artwork/user URL or pid:<id> is required".to_owned())?;
+            let url = routing::first_url(&raw).unwrap_or(raw);
+            let manifest = pixiv::discover(&url, &config)?;
             serde_json::to_value(manifest).map_err(|e| e.to_string())
         }
         "magnet-search" => {

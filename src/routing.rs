@@ -55,6 +55,9 @@ pub fn first_url(line: &str) -> Option<String> {
             return Some(url.into());
         }
     }
+    if let Some(pixiv) = pixiv_pid_shorthand(&cleaned) {
+        return Some(pixiv);
+    }
     if let Some(code) = catalog_code(&cleaned) {
         return Some(format!("magnet-search://{code}"));
     }
@@ -79,6 +82,7 @@ pub fn first_url(line: &str) -> Option<String> {
 pub enum Route {
     Torrent,
     MagnetSearch,
+    Pixiv,
     XVideo,
     XProfile,
     File,
@@ -114,6 +118,9 @@ pub fn classify(link: &Link) -> Route {
     }
     if x_profile_username(&url).is_some() {
         return Route::XProfile;
+    }
+    if pixiv_target(&url).is_some() {
+        return Route::Pixiv;
     }
     if link.direct_resource() {
         return Route::File;
@@ -366,6 +373,60 @@ fn normalize_ipfs(candidate: &str) -> Option<String> {
     None
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PixivTarget {
+    Artwork(String),
+    User(String),
+}
+
+pub fn pixiv_target(url: &url::Url) -> Option<PixivTarget> {
+    let host = url.host_str().unwrap_or_default();
+    if !matches!(url.scheme(), "http" | "https") || !host_matches(host, "pixiv.net") {
+        return None;
+    }
+    let parts: Vec<_> = url
+        .path()
+        .trim_matches('/')
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect();
+    let trimmed = match parts.as_slice() {
+        ["en", rest @ ..] => rest,
+        other => other,
+    };
+    let all_digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    match trimmed {
+        ["artworks", pid] if all_digits(pid) => Some(PixivTarget::Artwork((*pid).to_owned())),
+        ["users", uid] | ["users", uid, "artworks" | "illustrations" | "manga"]
+            if all_digits(uid) =>
+        {
+            Some(PixivTarget::User((*uid).to_owned()))
+        }
+        ["member_illust.php"] => url
+            .query_pairs()
+            .find(|(k, v)| k == "illust_id" && all_digits(v))
+            .map(|(_, v)| PixivTarget::Artwork(v.into_owned())),
+        _ => None,
+    }
+}
+
+fn pixiv_pid_shorthand(line: &str) -> Option<String> {
+    for raw in line.split_whitespace() {
+        let token = raw.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != ':');
+        let lower = token.to_ascii_lowercase();
+        let pid = lower
+            .strip_prefix("pixiv:")
+            .or_else(|| lower.strip_prefix("pid:"));
+        if let Some(pid) = pid
+            && pid.len() >= 4
+            && pid.bytes().all(|b| b.is_ascii_digit())
+        {
+            return Some(format!("https://www.pixiv.net/artworks/{pid}"));
+        }
+    }
+    None
+}
+
 pub(crate) fn catalog_code(line: &str) -> Option<String> {
     for raw in line.split_whitespace() {
         let token = raw.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-');
@@ -492,11 +553,26 @@ mod tests {
             "ftp://ftp.example.com/pub/file.iso",
             "https://www.xiaohongshu.com/explore/123456",
             "https://weibo.com/123456/abcdef",
-            "https://www.pixiv.net/artworks/123456",
             "https://www.reddit.com/r/videos/comments/abc/title/",
             "https://bsky.app/profile/example.bsky.social/post/123",
         ] {
             assert_eq!(classify(&Link::new(url.to_owned(), 0)), Route::Media, "{url}");
+        }
+        assert_eq!(
+            first_url("pid:12345678"),
+            Some("https://www.pixiv.net/artworks/12345678".to_owned())
+        );
+        assert_eq!(
+            first_url("pixiv:87654321"),
+            Some("https://www.pixiv.net/artworks/87654321".to_owned())
+        );
+        for url in [
+            "https://www.pixiv.net/artworks/12345678",
+            "https://www.pixiv.net/en/artworks/12345678",
+            "https://www.pixiv.net/users/998877",
+            "https://www.pixiv.net/users/998877/illustrations",
+        ] {
+            assert_eq!(classify(&Link::new(url.to_owned(), 0)), Route::Pixiv, "{url}");
         }
     }
 }

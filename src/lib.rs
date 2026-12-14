@@ -11,6 +11,7 @@ pub mod model;
 pub mod mp4_metadata;
 pub mod page_resources;
 pub mod paths;
+pub mod pixiv;
 pub mod process;
 pub mod resource_format;
 pub mod resource_type;

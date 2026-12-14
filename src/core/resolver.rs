@@ -160,6 +160,7 @@ pub(super) fn resolve(request: Request) -> Event {
         Route::MagnetSearch => {
             Event::PageResolved(id, crate::magnet_search::discover(&link.url, &config))
         }
+        Route::Pixiv => Event::PageResolved(id, crate::pixiv::discover(&link.url, &config)),
         Route::Feed => match static_page::scan(&link, &config) {
             Ok(Scan::Feed(manifest)) => feed_event(id, &link, &evidence, manifest),
             Ok(Scan::Asset(inspection)) if inspection.representation == Representation::File => {
