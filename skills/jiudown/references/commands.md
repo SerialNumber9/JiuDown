@@ -1,0 +1,143 @@
+# Command reference
+
+All commands print one JSON object to stdout and exit `0` on success, nonzero on failure.
+
+## `doctor`
+
+Reports resolved paths and missing bundled components.
+
+```json
+{"ok":true,"command":"doctor","data":{"ok":true,"missing":[]}}
+```
+
+## `read <URL> [--dynamic]`
+
+Reads a web page with the bundled static scraper and returns structured JSON. No browser window is opened. Every result includes `copyright_notice`; agents must show it before extraction and repeat it before resource selection/download.
+
+```json
+{"ok":true,"command":"read","data":{"title":"...","url":"...","dynamic":false,"truncated":false,"copyright_notice":"Only save or reuse content you are authorized to use. Check copyright and license terms before keeping any resource.","resources":[]}}
+```
+
+Use `--dynamic` only with explicit user permission; it may launch a temporary headless Edge or Chrome instance.
+
+## `fetch <URL> [--out PATH] [--dynamic]`
+
+Fetches the raw page response, saves it to `--out` (default `page.html`), then returns the same fields as `read` plus `content_file` and `content_bytes`.
+
+```bash
+CLI fetch "https://example.com/article" --out "D:/pages/article.html"
+```
+
+## `probe <URL> [options]`
+
+Options:
+
+- `--scrape-page` / `--page`: probe as a web page and return its extractable resources.
+- `--torrent-file <path>`: read a local `.torrent` file.
+
+Result `kind`:
+
+- `media`: video. `levels` contains `label`, `selector`, `height`.
+- `gallery`: image gallery. `images` is the image count.
+- `page`: `resources` contains `url`, `name`, `kind`, `referer`, `selected`.
+- `torrent`: `hash` and `files` contain `index`, `path`, `size`, `selected`.
+- `direct`: a directly downloadable file.
+
+## `download <URL> [options]`
+
+Options:
+
+- `--quality <label>`: exact or nearest available quality label.
+- `--format <mp4|flv|mp3|wav>`.
+- `--channel <1|2>`: mono or stereo for audio conversion.
+- `--scrape-page`: probe as a page first.
+- `--torrent-file <path>`: use a local torrent file.
+- `--progress-json`: emit progress JSON lines to stderr.
+- `--spec <path|->`: read a full single-resource specification from a file or stdin.
+- `--resources <path>`: read a confirmed multi-resource plan and download only the listed resources.
+
+Simple example:
+
+```bash
+CLI download "https://example.com/video" --quality 720P --format mp4 --progress-json
+```
+
+Spec example:
+
+```json
+{
+  "url": "https://example.com/page",
+  "page_resource": {
+    "url": "https://example.com/file.pdf",
+    "name": "file.pdf",
+    "kind": "file",
+    "referer": "https://example.com/page",
+    "selected": true
+  }
+}
+```
+
+Resources plan example (after user confirmation):
+
+```json
+{
+  "url": "https://example.com/page",
+  "resources": [
+    {
+      "url": "https://example.com/file.pdf",
+      "name": "file.pdf",
+      "kind": "file",
+      "referer": "https://example.com/page",
+      "selected": true
+    }
+  ]
+}
+```
+
+```bash
+CLI download --resources kept.json --progress-json
+```
+
+Torrent selection spec:
+
+```json
+{
+  "url": "magnet:?xt=urn:btih:...",
+  "select": [0, 2]
+}
+```
+
+Video spec:
+
+```json
+{
+  "url": "https://example.com/video",
+  "quality": "1080P",
+  "default_format": "mp4",
+  "channel": 1
+}
+```
+
+## `status [JOB_ID]`
+
+Without an ID, returns all job files in `data/jobs`. With an ID, returns that job or `state: "not_found"`.
+
+## `config get|set|path`
+
+- `get`: returns non-secret configuration. Proxy is masked as `<set>`.
+- `set <key> <value>`: supported keys are `download_dir`, `max_tasks`, `speed_limit`, `proxy`, `cookie_browser`, `playlist_limit`, `default_quality`, `default_format`, `scrape_dynamic`.
+- `path`: prints `data/config.json` path.
+
+## `records`
+
+Returns completed download records from `data/records.json`.
+
+## Error codes
+
+The current CLI uses the `download_failed` envelope code for failures. Match failure messages by prefix where more specific behavior matters:
+
+- `invalid_url`: no supported URL found.
+- `timeout`: probe or download timed out.
+- `unsupported_selection`: invalid format or selection.
+- `download_failed`: worker/process failure or closed event channel.
+- `install-runtime` failures: this bundled skill does not install runtimes; all components are included in `bin/`.

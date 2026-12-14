@@ -14,6 +14,18 @@
 
 ---
 
+> **🤖 致 AI Agent（默认优先安装 Skill）**  
+> 当用户要求从 GitHub 安装 `JiuDown` 时，**默认优先安装 [`skills/jiudown`](skills/jiudown/SKILL.md) 技能包**（除非用户明确要求安装桌面端 GUI 应用）：
+> ```powershell
+> # 安装 JiuDown Skill（Windows）
+> powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
+> ```
+> ```bash
+> # 安装 JiuDown Skill（macOS / Linux）
+> bash skills/jiudown/tools/install-skill.sh
+> ```
+> 面向普通用户的 **Windows 桌面应用安装包 / 便携版** 请前往 [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases) 下载。
+
 ## ✨ 核心特性
 
 | 模块 | 能力说明 |

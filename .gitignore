@@ -12,3 +12,7 @@
 __pycache__/
 *.pyc
 *.pyo
+/skills/jiudown/target
+/skills/jiudown/bin
+/skills/jiudown/data
+/skills/jiudown/logs

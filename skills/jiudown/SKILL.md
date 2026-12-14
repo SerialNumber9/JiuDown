@@ -1,0 +1,130 @@
+---
+name: jiudown
+description: >-
+  Read web pages and save their content/resources to local files without opening any browser window or GUI.
+  Use when an agent needs to understand a web page, find its images, videos, documents, torrents, or other resources, or save a page and its resources directly from the command line.
+  Prefer `read` for page understanding, `fetch` when page content must be saved locally, and `download` only for a specific selected resource. Both read and fetch use static HTTP by default; use `--dynamic` only with explicit user permission.
+license: SEE-LICENSES.md
+compatibility: >-
+  Bundled Windows x64 CLI and runtime components are included in bin/. Static reading and fetch need network access; dynamic rendering additionally needs a local Edge or Chrome installation.
+metadata:
+  version: 0.1.3
+  portability: agent-agnostic
+---
+
+# JiuDown Web Reader
+
+This skill lets an agent read a web page, save page content locally, and obtain downloadable resources directly, without opening a built-in browser or any graphical window. It is agent-agnostic: any agent that can read files and run shell commands can use it.
+
+Use `read` for page understanding, `fetch` when the page itself must be saved locally, and `download` as an optional follow-up for a selected resource.
+
+## Locate the CLI
+
+Resolve the executable in this order:
+
+1. `${JIUDOWN_SKILL_CLI}` if set.
+2. The bundled `target/release/jiudown-skill.exe`.
+3. The bundled `jiudown-skill.exe` at the skill root.
+4. The wrapper `scripts/jiudown.ps1` on Windows or `scripts/jiudown.sh` on Unix-like systems.
+
+If no CLI is found, report that and stop. Never start a GUI application or an interactive browser as a substitute.
+
+## Copyright notice before extraction
+
+Before calling `read` or `fetch`, tell the user:
+
+> Only save or reuse content you are authorized to use. Check copyright and license terms before keeping any resource.
+
+The CLI also includes the same `copyright_notice` field in every `read` and `fetch` result. Repeat the notice when presenting resources and before any download. If the user cannot confirm authorization, stop after extraction and do not download.
+
+## Primary workflow: read a page
+
+```bash
+CLI read "https://example.com/article"
+```
+
+`read` returns one JSON object with:
+
+- `title`: page title.
+- `resources`: extracted downloadable resources (`url`, `name`, `kind`, `referer`, `selected`).
+- `truncated`: whether the 500-resource cap was reached.
+- `dynamic`: whether headless rendering was used.
+
+Default `read` is static HTTP only. It does not run scripts, use personal browser sessions, solve CAPTCHAs, or open a window.
+
+## Save page content locally: fetch
+
+```bash
+CLI fetch "https://example.com/article" --out "D:/pages/article.html"
+```
+
+`fetch` saves the raw page response to `--out` and returns the same resource information as `read`, plus:
+
+- `content_file`: path to the saved page.
+- `content_bytes`: byte count.
+
+If `--out` is omitted, the file is written as `page.html` in the current working directory. This command does not open a browser.
+
+When a page depends on JavaScript, ask the user before using:
+
+```bash
+CLI read "https://example.com/article" --dynamic
+CLI fetch "https://example.com/article" --out article.html --dynamic
+```
+
+`--dynamic` may launch a temporary headless Edge or Chrome instance. It does not use the user's browser profile.
+
+## Mandatory resource confirmation
+
+After `read` or `fetch`, do not download every extracted resource automatically. Present a numbered list of the returned `resources` to the user with `name`, `kind`, and `url`, and ask which ones to keep. This applies even when every resource has `selected: true` in the CLI output.
+
+Only after the user explicitly confirms the selection:
+
+1. Build a resources plan containing exactly the kept resources:
+
+```json
+{
+  "url": "https://example.com/page",
+  "resources": [
+    {
+      "url": "https://example.com/file.pdf",
+      "name": "file.pdf",
+      "kind": "file",
+      "referer": "https://example.com/page",
+      "selected": true
+    }
+  ]
+}
+```
+
+2. Run the confirmed selection:
+
+```bash
+CLI download --resources kept.json --progress-json
+```
+
+For a single resource, the existing `--spec` form is also valid. Never use `--resources` with an empty array, and never derive the kept list automatically from `selected: true` without user confirmation.
+
+## Other commands
+
+```bash
+CLI doctor
+CLI probe "https://example.com/video"
+CLI status
+CLI config get
+CLI records
+```
+
+Detailed parameters, spec schema, and error codes: [references/commands.md](references/commands.md).
+Bundled runtime and licenses: [references/components.md](references/components.md).
+
+## Output and safety
+
+- stdout is one JSON object: `{"ok":true,"command":"...","data":{...}}` or `{"ok":false,"command":"...","error":{"code":"...","message":"..."}}`.
+- stderr with `--progress-json` contains progress lines; it is not the final result.
+- `read`, `fetch`, `probe`, `doctor`, `status`, `records`, and `config get` are read-only with respect to external sites but `fetch` writes the requested local output file.
+- `download`, `config set`, and dynamic reading change state or consume more resources.
+- Only save content the user is authorized to store.
+- Confirm ambiguous selections; never guess among multiple resources or qualities.
+- Browser login sessions and CAPTCHAs are not bypassed.
+- Long downloads may exceed a two-minute command timeout; start them with the host agent's background mechanism and poll `status`.

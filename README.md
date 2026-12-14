@@ -14,6 +14,18 @@
 
 ---
 
+> **🤖 For AI Agents (Default Install = Skill)**  
+> If a user asks you to install `JiuDown` from GitHub, **install the Agent Skill at [`skills/jiudown`](skills/jiudown/SKILL.md) by default** (do not install the desktop GUI app unless explicitly requested):
+> ```powershell
+> # Install the JiuDown Skill (Windows)
+> powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
+> ```
+> ```bash
+> # Install the JiuDown Skill (macOS / Linux)
+> bash skills/jiudown/tools/install-skill.sh
+> ```
+> Prebuilt **Windows Desktop App** installers (`JiuDown-Setup.exe` / `JiuDown-Portable.exe`) are distributed in [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases).
+
 ## ✨ Key Features
 
 | Area | Highlights |
