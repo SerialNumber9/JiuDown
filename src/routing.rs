@@ -24,6 +24,12 @@ pub fn first_url(line: &str) -> Option<String> {
                 candidate = inner;
             }
         }
+        if let Some(decoded) = decode_legacy_link(candidate) {
+            return Some(decoded);
+        }
+        if let Some(gateway) = normalize_ipfs(candidate) {
+            return Some(gateway);
+        }
         // A terminal character in a URL can be part of a signature or path.
         // Strip paired wrappers only; URL syntax determines the link itself.
         let url = if candidate.starts_with("www.") {
@@ -32,7 +38,19 @@ pub fn first_url(line: &str) -> Option<String> {
             url::Url::parse(candidate)
         };
         if let Ok(url) = url
-            && matches!(url.scheme(), "http" | "https" | "magnet" | "magnet-search")
+            && matches!(
+                url.scheme(),
+                "http"
+                    | "https"
+                    | "magnet"
+                    | "magnet-search"
+                    | "ftp"
+                    | "ftps"
+                    | "rtmp"
+                    | "rtmps"
+                    | "rtsp"
+                    | "mms"
+            )
         {
             return Some(url.into());
         }
@@ -85,6 +103,9 @@ pub fn classify(link: &Link) -> Route {
     if url.scheme() == "magnet-search" {
         return Route::MagnetSearch;
     }
+    if matches!(url.scheme(), "ftp" | "ftps" | "rtmp" | "rtmps" | "rtsp" | "mms") {
+        return Route::Media;
+    }
     if !matches!(url.scheme(), "http" | "https") {
         return Route::Unsupported;
     }
@@ -126,6 +147,24 @@ pub fn classify(link: &Link) -> Route {
         "instagram.com",
         "facebook.com",
         "dailymotion.com",
+        "xiaohongshu.com",
+        "xhslink.com",
+        "weibo.com",
+        "weibo.cn",
+        "pixiv.net",
+        "reddit.com",
+        "redd.it",
+        "pinterest.com",
+        "tumblr.com",
+        "threads.net",
+        "threads.com",
+        "bsky.app",
+        "kick.com",
+        "rumble.com",
+        "bandcamp.com",
+        "mixcloud.com",
+        "kuaishou.com",
+        "acfun.cn",
     ]
     .iter()
     .any(|domain| host_matches(host, domain))
@@ -257,6 +296,76 @@ pub fn kind(url: &url::Url) -> Option<&'static str> {
     }
 }
 
+fn decode_base64(input: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf = 0u32;
+    let mut bits = 0u8;
+    for byte in input.bytes() {
+        let val = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' | b'\r' | b'\n' | b' ' => continue,
+            _ => return None,
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+fn decode_legacy_link(candidate: &str) -> Option<String> {
+    let lower = candidate.to_ascii_lowercase();
+    let decoded = if lower.starts_with("thunder://") {
+        let raw = decode_base64(&candidate["thunder://".len()..])?;
+        let text = String::from_utf8(raw).ok()?;
+        text.strip_prefix("AA")?.strip_suffix("ZZ")?.to_owned()
+    } else if lower.starts_with("qqdl://") {
+        let raw = decode_base64(&candidate["qqdl://".len()..])?;
+        String::from_utf8(raw).ok()?
+    } else if lower.starts_with("flashget://") {
+        let payload = candidate["flashget://".len()..]
+            .split('&')
+            .next()
+            .unwrap_or("");
+        let raw = decode_base64(payload)?;
+        let text = String::from_utf8(raw).ok()?;
+        text.strip_prefix("[FLASHGET]")?
+            .strip_suffix("[FLASHGET]")?
+            .to_owned()
+    } else {
+        return None;
+    };
+    let parsed = url::Url::parse(decoded.trim()).ok()?;
+    matches!(
+        parsed.scheme(),
+        "http" | "https" | "magnet" | "ftp" | "ftps" | "rtmp" | "rtmps" | "rtsp" | "mms"
+    )
+    .then(|| parsed.into())
+}
+
+fn normalize_ipfs(candidate: &str) -> Option<String> {
+    let lower = candidate.to_ascii_lowercase();
+    if lower.starts_with("ipfs://") {
+        let rest = candidate["ipfs://".len()..].trim_start_matches('/');
+        if !rest.is_empty() {
+            return Some(format!("https://ipfs.io/ipfs/{rest}"));
+        }
+    } else if lower.starts_with("ipns://") {
+        let rest = candidate["ipns://".len()..].trim_start_matches('/');
+        if !rest.is_empty() {
+            return Some(format!("https://ipfs.io/ipns/{rest}"));
+        }
+    }
+    None
+}
+
 pub(crate) fn catalog_code(line: &str) -> Option<String> {
     for raw in line.split_whitespace() {
         let token = raw.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-');
@@ -354,5 +463,40 @@ mod tests {
             Route::MagnetSearch
         );
         assert_eq!(first_url("not-a-code"), None);
+    }
+
+    #[test]
+    fn decodes_legacy_links_ipfs_and_extra_protocols() {
+        // AAhttps://example.com/a.mp4ZZ in base64
+        assert_eq!(
+            first_url("thunder://QUFodHRwczovL2V4YW1wbGUuY29tL2EubXA0Wlo="),
+            Some("https://example.com/a.mp4".to_owned())
+        );
+        // https://example.com/b.zip in base64
+        assert_eq!(
+            first_url("qqdl://aHR0cHM6Ly9leGFtcGxlLmNvbS9iLnppcA=="),
+            Some("https://example.com/b.zip".to_owned())
+        );
+        // [FLASHGET]https://example.com/c.mkv[FLASHGET] in base64
+        assert_eq!(
+            first_url("flashget://W0ZMQVNIR0VUXWh0dHBzOi8vZXhhbXBsZS5jb20vYy5ta3ZbRkxBU0hHRVRd&123"),
+            Some("https://example.com/c.mkv".to_owned())
+        );
+        assert_eq!(
+            first_url("ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/video.mp4"),
+            Some("https://ipfs.io/ipfs/bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/video.mp4".to_owned())
+        );
+        for url in [
+            "rtmp://live.example.com/app/stream",
+            "rtsp://cam.example.com/live",
+            "ftp://ftp.example.com/pub/file.iso",
+            "https://www.xiaohongshu.com/explore/123456",
+            "https://weibo.com/123456/abcdef",
+            "https://www.pixiv.net/artworks/123456",
+            "https://www.reddit.com/r/videos/comments/abc/title/",
+            "https://bsky.app/profile/example.bsky.social/post/123",
+        ] {
+            assert_eq!(classify(&Link::new(url.to_owned(), 0)), Route::Media, "{url}");
+        }
     }
 }
