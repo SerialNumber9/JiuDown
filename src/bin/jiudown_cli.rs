@@ -88,7 +88,7 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
         "x-profile" => {
             let raw = positional(rest).ok_or_else(|| "X profile URL is required".to_owned())?;
             let url = routing::first_url(&raw).unwrap_or(raw);
-            let ytdlp = paths::bin().join("yt-dlp.exe");
+            let ytdlp = paths::bin().join(paths::bin_name("yt-dlp"));
             let manifest = x_profile::discover(&url, &config, &ytdlp)?;
             serde_json::to_value(manifest).map_err(|e| e.to_string())
         }

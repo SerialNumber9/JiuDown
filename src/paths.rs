@@ -67,6 +67,14 @@ pub fn bin() -> PathBuf {
     root().join("bin")
 }
 
+pub fn bin_name(stem: &str) -> String {
+    if cfg!(windows) {
+        format!("{stem}.exe")
+    } else {
+        stem.to_owned()
+    }
+}
+
 pub fn components() -> PathBuf {
     root().join("components")
 }

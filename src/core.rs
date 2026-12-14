@@ -85,11 +85,11 @@ impl Core {
     }
 
     pub fn ytdlp(&self) -> PathBuf {
-        paths::bin().join("yt-dlp.exe")
+        paths::bin().join(paths::bin_name("yt-dlp"))
     }
 
     pub fn ffmpeg(&self) -> PathBuf {
-        paths::bin().join("ffmpeg.exe")
+        paths::bin().join(paths::bin_name("ffmpeg"))
     }
 
     pub fn core_available(&self) -> bool {
