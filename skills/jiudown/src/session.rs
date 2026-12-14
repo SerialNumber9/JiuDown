@@ -22,6 +22,76 @@ fn now() -> u64 {
         .unwrap_or_default()
 }
 
+fn decode_base64(input: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf = 0u32;
+    let mut bits = 0u8;
+    for byte in input.bytes() {
+        let val = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' | b'\r' | b'\n' | b' ' => continue,
+            _ => return None,
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+fn decode_legacy_link(candidate: &str) -> Option<String> {
+    let lower = candidate.to_ascii_lowercase();
+    let decoded = if lower.starts_with("thunder://") {
+        let raw = decode_base64(&candidate["thunder://".len()..])?;
+        let text = String::from_utf8(raw).ok()?;
+        text.strip_prefix("AA")?.strip_suffix("ZZ")?.to_owned()
+    } else if lower.starts_with("qqdl://") {
+        let raw = decode_base64(&candidate["qqdl://".len()..])?;
+        String::from_utf8(raw).ok()?
+    } else if lower.starts_with("flashget://") {
+        let payload = candidate["flashget://".len()..]
+            .split('&')
+            .next()
+            .unwrap_or("");
+        let raw = decode_base64(payload)?;
+        let text = String::from_utf8(raw).ok()?;
+        text.strip_prefix("[FLASHGET]")?
+            .strip_suffix("[FLASHGET]")?
+            .to_owned()
+    } else {
+        return None;
+    };
+    let parsed = url::Url::parse(decoded.trim()).ok()?;
+    matches!(
+        parsed.scheme(),
+        "http" | "https" | "magnet" | "ftp" | "ftps" | "rtmp" | "rtmps" | "rtsp" | "mms"
+    )
+    .then(|| parsed.into())
+}
+
+fn normalize_ipfs(candidate: &str) -> Option<String> {
+    let lower = candidate.to_ascii_lowercase();
+    if lower.starts_with("ipfs://") {
+        let rest = candidate["ipfs://".len()..].trim_start_matches('/');
+        if !rest.is_empty() {
+            return Some(format!("https://ipfs.io/ipfs/{rest}"));
+        }
+    } else if lower.starts_with("ipns://") {
+        let rest = candidate["ipns://".len()..].trim_start_matches('/');
+        if !rest.is_empty() {
+            return Some(format!("https://ipfs.io/ipns/{rest}"));
+        }
+    }
+    None
+}
+
 fn first_url(line: &str) -> Option<String> {
     let cleaned: String = line
         .chars()
@@ -31,8 +101,17 @@ fn first_url(line: &str) -> Option<String> {
         let candidate = word
             .trim_matches(|c: char| matches!(c, '<' | '>' | '"' | '\'' | '(' | ')' | '[' | ']'));
         let candidate = candidate.trim_end_matches(".,;:!?)]}'”’");
+        if let Some(decoded) = decode_legacy_link(candidate) {
+            return Some(decoded);
+        }
+        if let Some(gateway) = normalize_ipfs(candidate) {
+            return Some(gateway);
+        }
         if let Ok(url) = url::Url::parse(candidate) {
-            if matches!(url.scheme(), "http" | "https" | "magnet") {
+            if matches!(
+                url.scheme(),
+                "http" | "https" | "magnet" | "ftp" | "ftps" | "rtmp" | "rtmps" | "rtsp" | "mms"
+            ) {
                 return Some(url.to_string());
             }
         } else if candidate.starts_with("www.") {
