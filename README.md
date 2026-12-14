@@ -5,7 +5,7 @@
 **Minimal, high-speed desktop downloader for Windows, built with Rust.**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](#)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
 [![Rust](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](Cargo.toml)
 
 **English** | [简体中文](README.zh-CN.md)
@@ -43,6 +43,41 @@
    - **Media / Torrents**: Pick quality, format, or files, then click **Download** or **Download All**.
    - **X Profiles**: Click **One-Click Download All** to save all images and videos into `<Download Dir>\<Creator Folder>\`.
 3. Monitor progress in **Tasks**, and configure download directory, proxy, concurrency, speed limit, and web scraping in **Settings**.
+
+## 🖥️ Platform Support
+
+| Platform | GUI (`jiudown`) | Native CLI (`jiudown-cli`) | Release Package |
+| :--- | :--- | :--- | :--- |
+| **Windows x64** | ✅ Verified | ✅ Verified | `Setup.exe` / `Portable.exe` |
+| **Linux x86_64** | ✅ Verified (Ubuntu X11/Wayland + D-Bus tray) | ✅ Verified | `linux-x86_64.tar.gz` |
+| **macOS** | ⚠️ Source-compatible (untested) | ⚠️ Source-compatible (untested) | Build from source |
+
+## ⌨️ Native CLI (`jiudown-cli`)
+
+`jiudown-cli` is a standalone, zero-GUI console binary sharing the exact same Rust core as the desktop app (no OpenGL/window overhead, JSON output, ideal for scripts and AI Agents):
+
+```bash
+# Build standalone CLI
+cargo build --release --bin jiudown-cli
+
+# Show commands & flags
+jiudown-cli help
+
+# Check runtime components
+jiudown-cli doctor
+
+# Probe any URL, catalog code, thunder/qqdl/flashget/IPFS, or torrent
+jiudown-cli probe "https://example.com/video.mp4"
+
+# Extract all original images & highest-bitrate MP4s from an X profile
+jiudown-cli x-profile "https://x.com/<username>"
+
+# Parallel fastest magnet search by catalog code
+jiudown-cli magnet-search "ABC-123"
+
+# Resolve and download directly to a folder (optional --proxy)
+jiudown-cli get "https://example.com/file.zip" --out "./downloads"
+```
 
 ## 🛠️ Build & Package
 

@@ -5,7 +5,7 @@
 **极简、高速的 Windows 桌面下载器（Rust）**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](#)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
 [![Rust](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](Cargo.toml)
 
 [English](README.md) | **简体中文**
@@ -43,6 +43,41 @@
    - **普通媒体 / 种子**：确认参数后点击 **「下载」** 或 **「全部下载」**。
    - **X 博主主页**：点击 **「一键全部下载」**，所有图片和视频将自动保存至 `<下载目录>\<博主文件夹>\`。
 3. 在 **「下载任务」** 中查看实时进度、速度与输出目录；在 **「设置」** 中配置保存目录、代理、并发数、限速与网页抓取选项。
+
+## 🖥️ 平台适配情况
+
+| 平台 | 桌面端 GUI（`jiudown`） | 独立原生 CLI（`jiudown-cli`） | Release 发行包 |
+| :--- | :--- | :--- | :--- |
+| **Windows x64** | ✅ 已实测 | ✅ 已实测 | `Setup.exe` / `Portable.exe` |
+| **Linux x86_64** | ✅ 已实测（Ubuntu X11/Wayland + D-Bus 托盘） | ✅ 已实测 | `linux-x86_64.tar.gz` |
+| **macOS** | ⚠️ 已做 Unix 源码适配（未实机测试） | ⚠️ 已做 Unix 源码适配（未实机测试） | 需从源码编译 |
+
+## ⌨️ 独立原生 CLI（`jiudown-cli`）
+
+`jiudown-cli` 是与桌面端共用同一套 Rust 核心的独立无窗口控制台程序（零 OpenGL/窗口内存开销，输出标准 JSON，适合脚本调用与 AI Agent Skill）：
+
+```bash
+# 编译独立 CLI
+cargo build --release --bin jiudown-cli
+
+# 查看可用命令与参数
+jiudown-cli help
+
+# 检查下载核心与运行环境
+jiudown-cli doctor
+
+# 解析任意链接、番号、thunder/qqdl/flashget/IPFS 或种子
+jiudown-cli probe "https://example.com/video.mp4"
+
+# 批量提取 X 博主主页全部原图与最高码率 MP4
+jiudown-cli x-profile "https://x.com/<username>"
+
+# 番号多源并行检索最速磁力链
+jiudown-cli magnet-search "ABC-123"
+
+# 解析并直接下载到指定目录（支持 --proxy）
+jiudown-cli get "https://example.com/file.zip" --out "./downloads"
+```
 
 ## 🛠️ 从源码运行与打包
 
