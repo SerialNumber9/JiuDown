@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) const HEADER_BYTES: usize = 16 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-pub(crate) enum AudioKind {
+pub enum AudioKind {
     Mp3,
     Wav,
     Flac,
@@ -142,7 +142,7 @@ impl AudioKind {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-pub(crate) struct AudioSource {
+pub struct AudioSource {
     pub kind: AudioKind,
     pub channels: u16,
     pub exact_conversion: bool,

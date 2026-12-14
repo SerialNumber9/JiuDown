@@ -32,7 +32,7 @@ pub(crate) enum Representation {
 }
 
 #[derive(Default)]
-pub(crate) struct Inspection {
+pub struct Inspection {
     pub representation: Representation,
     pub file: Option<FileSignature>,
     pub name: Option<String>,

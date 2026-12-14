@@ -180,7 +180,7 @@ pub fn classify(link: &Link) -> Route {
 }
 
 /// The final number selects a media attachment within the post, not a playlist.
-pub(crate) fn selected_x_video(url: &url::Url) -> bool {
+pub fn selected_x_video(url: &url::Url) -> bool {
     let host = url.host_str().unwrap_or_default();
     if !matches!(url.scheme(), "https" | "http")
         || !(host_matches(host, "x.com") || host_matches(host, "twitter.com"))
@@ -271,7 +271,7 @@ pub fn host_matches(host: &str, domain: &str) -> bool {
             .is_some_and(|prefix| prefix.ends_with('.'))
 }
 
-pub(crate) fn suffix(url: &url::Url) -> Option<String> {
+pub fn suffix(url: &url::Url) -> Option<String> {
     let tail = percent_encoding::percent_decode_str(url.path().rsplit('/').next()?)
         .decode_utf8()
         .ok()?;

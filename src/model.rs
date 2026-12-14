@@ -71,7 +71,7 @@ pub struct PageManifest {
     #[serde(skip)]
     pub(crate) focus: crate::page_resources::Focus,
     #[serde(skip)]
-    pub(crate) primary_count: usize,
+    pub primary_count: usize,
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
@@ -123,7 +123,7 @@ pub struct Link {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
     #[serde(default)]
-    pub(crate) detected_file: Option<crate::resource_format::FileSignature>,
+    pub detected_file: Option<crate::resource_format::FileSignature>,
     #[serde(
         default,
         alias = "native_hls",

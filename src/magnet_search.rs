@@ -46,7 +46,7 @@ impl MagnetCandidate {
     }
 }
 
-pub(crate) fn discover(url: &str, config: &Config) -> Result<PageManifest, String> {
+pub fn discover(url: &str, config: &Config) -> Result<PageManifest, String> {
     let parsed = Url::parse(url).map_err(|_| "无效的番号检索地址".to_owned())?;
     let code = parsed
         .host_str()

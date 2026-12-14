@@ -1,12 +1,12 @@
 use std::path::Path;
 
-pub(crate) struct Browser {
+pub struct Browser {
     pub key: &'static str,
     pub label: &'static str,
     executable: &'static str,
 }
 
-pub(crate) const BROWSERS: &[Browser] = &[
+pub const BROWSERS: &[Browser] = &[
     Browser {
         key: "edge",
         label: "Microsoft Edge",
@@ -97,7 +97,7 @@ impl SessionIssue {
 }
 
 #[cfg(windows)]
-pub(crate) fn system_default() -> Option<&'static Browser> {
+pub fn system_default() -> Option<&'static Browser> {
     use std::{ffi::OsString, os::windows::ffi::OsStringExt};
     use windows::{
         Win32::UI::Shell::{ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE, AssocQueryStringW},
@@ -135,7 +135,7 @@ pub(crate) fn system_default() -> Option<&'static Browser> {
 }
 
 #[cfg(not(windows))]
-pub(crate) fn system_default() -> Option<&'static Browser> {
+pub fn system_default() -> Option<&'static Browser> {
     None
 }
 

@@ -4,6 +4,15 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Minimal desktop downloader"
+default-run = "jiudown"
+
+[[bin]]
+name = "jiudown"
+path = "src/main.rs"
+
+[[bin]]
+name = "jiudown-cli"
+path = "src/bin/jiudown_cli.rs"
 
 [dependencies]
 eframe = { version = "0.37", default-features = false, features = ["glow", "system_fonts", "clipboard", "links"] }

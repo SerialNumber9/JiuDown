@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::audio_format::{self, AudioKind, AudioSource};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum FileSignature {
+pub enum FileSignature {
     Pdf,
     Zip,
     SevenZip,

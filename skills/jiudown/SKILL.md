@@ -23,8 +23,8 @@ Use `read` for page understanding, `fetch` when the page itself must be saved lo
 Resolve the executable in this order:
 
 1. `${JIUDOWN_SKILL_CLI}` if set.
-2. The bundled `target/release/jiudown-skill.exe`.
-3. The bundled `jiudown-skill.exe` at the skill root.
+2. The native standalone `jiudown-cli.exe` (built from the repository root via `cargo build --release --bin jiudown-cli`, zero GUI/window overhead).
+3. The bundled `target/release/jiudown-skill.exe` or `jiudown-skill.exe` at the skill root.
 4. The wrapper `scripts/jiudown.ps1` on Windows or `scripts/jiudown.sh` on Unix-like systems.
 
 If no CLI is found, report that and stop. Never start a GUI application or an interactive browser as a substitute.

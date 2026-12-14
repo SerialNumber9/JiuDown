@@ -16,7 +16,7 @@ const X_WEB_BEARER: &str = "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xn
 const X_MAX_RESOURCES: usize = 2000;
 const X_MAX_GRAPHQL_PAGES: usize = 200;
 
-pub(crate) fn discover(url: &str, config: &Config, ytdlp: &Path) -> Result<PageManifest, String> {
+pub fn discover(url: &str, config: &Config, ytdlp: &Path) -> Result<PageManifest, String> {
     let parsed = Url::parse(url).map_err(|_| "无效的 X 主页链接".to_owned())?;
     let username = routing::x_profile_username(&parsed)
         .ok_or_else(|| "未能识别 X 博主用户名".to_owned())?;

@@ -270,7 +270,7 @@ impl Discovery {
     }
 }
 
-pub(crate) fn extract(url: &Url, html: &str) -> PageManifest {
+pub fn extract(url: &Url, html: &str) -> PageManifest {
     extract_with_network(url, html, std::iter::empty())
 }
 

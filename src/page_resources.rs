@@ -8,7 +8,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Category {
+pub enum Category {
     Video,
     Audio,
     Image,
@@ -26,7 +26,7 @@ pub(crate) enum Category {
 }
 
 impl Category {
-    pub(crate) fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Self::Video => "视频",
             Self::Audio => "音频",
@@ -88,7 +88,7 @@ impl Category {
 }
 
 impl PageResource {
-    pub(crate) fn category(&self) -> Category {
+    pub fn category(&self) -> Category {
         if let Some(category) = self.category {
             return category;
         }
@@ -130,7 +130,7 @@ pub(crate) enum Focus {
 impl PageManifest {
     /// Group once when the result reaches the UI. Removing a main item must
     /// never promote its cover or select a previously hidden row.
-    pub(crate) fn prepare_choices(&mut self) {
+    pub fn prepare_choices(&mut self) {
         for item in &mut self.resources {
             item.category = Some(item.category());
         }
@@ -162,7 +162,7 @@ impl PageManifest {
         }
     }
 
-    pub(crate) fn take_selected(&mut self) -> Vec<PageResource> {
+    pub fn take_selected(&mut self) -> Vec<PageResource> {
         self.primary_count = self.resources[..self.primary_count]
             .iter()
             .filter(|r| !r.selected)
