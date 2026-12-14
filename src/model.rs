@@ -313,6 +313,10 @@ pub struct WebScraping {
     pub dynamic: bool,
 }
 
+fn default_language() -> String {
+    "zh".to_owned()
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Config {
     pub download_dir: String,
@@ -325,10 +329,18 @@ pub struct Config {
     pub playlist_limit: usize,
     pub default_quality: String,
     pub default_format: String,
+    #[serde(default = "default_language")]
+    pub language: String,
     #[serde(default)]
     pub web_scraping: WebScraping,
     #[serde(default)]
     pub scrape_with_scrapling: bool,
+}
+
+impl Config {
+    pub fn english(&self) -> bool {
+        self.language == "en"
+    }
 }
 
 impl Default for Config {
@@ -343,6 +355,7 @@ impl Default for Config {
             playlist_limit: 1,
             default_quality: "720P".to_owned(),
             default_format: "mp4".to_owned(),
+            language: default_language(),
             web_scraping: WebScraping::default(),
             scrape_with_scrapling: false,
         }

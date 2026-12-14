@@ -138,12 +138,12 @@ $common = @(
 )
 
 Write-Host '编译安装版 Setup.exe…'
-$installer = Join-Path $out 'JiuDown-安装版.exe'
+$installer = Join-Path $out 'JiuDown-Setup.exe'
 & $csc @common "/resource:$payload,payload.zip" "/win32icon:$icon" "/out:$installer" (Join-Path $project 'tools\Setup.cs')
 if ($LASTEXITCODE -ne 0) { throw "安装版编译失败：$LASTEXITCODE" }
 
 Write-Host '编译便携版 Portable.exe…'
-$portable = Join-Path $out 'JiuDown-便携版.exe'
+$portable = Join-Path $out 'JiuDown-Portable.exe'
 & $csc @common "/resource:$payloadLengthFile,payload-length.txt" "/win32icon:$icon" "/out:$portable" (Join-Path $project 'tools\PortableLauncher.cs')
 if ($LASTEXITCODE -ne 0) { throw "便携版编译失败：$LASTEXITCODE" }
 $source = [IO.File]::OpenRead($payload)
@@ -158,10 +158,10 @@ $manifest = @(
     'JiuDown 本地构建',
     '===============',
     '',
-    'JiuDown-安装版.exe',
+    'JiuDown-Setup.exe',
     '  安装到当前用户 LocalAppData\JiuDown，创建桌面与开始菜单快捷方式，附卸载脚本。',
     '',
-    'JiuDown-便携版.exe',
+    'JiuDown-Portable.exe',
     '  直接运行此文件。主程序释放到 data\app，不会在顶层生成额外的 exe。',
     '  便携版的辅助组件在首次用到时从 EXE 解包到 data\runtime。',
     '  如需迁移现有配置和下载记录，请复制整个文件夹。',

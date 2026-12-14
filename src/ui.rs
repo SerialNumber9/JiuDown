@@ -627,6 +627,14 @@ impl Application {
         let _ = open::that(target);
     }
 
+    fn is_en(&self) -> bool {
+        self.core.config.english()
+    }
+
+    fn tr(&self, zh: &'static str, en: &'static str) -> &'static str {
+        if self.is_en() { en } else { zh }
+    }
+
     fn sidebar(&mut self, ui: &mut egui::Ui, expansion: f32, narrow: bool) {
         let opacity = egui::remap_clamp(expansion, 0.38..=0.82, 0.0..=1.0);
         ui.allocate_ui_with_layout(
@@ -662,7 +670,7 @@ impl Application {
         if nav_row(
             ui,
             Glyph::Compose,
-            Page::Download.title(),
+            self.tr("新建下载", "New Download"),
             self.page == Page::Download,
             expansion,
             None,
@@ -676,7 +684,7 @@ impl Application {
         if nav_row(
             ui,
             Glyph::Queue,
-            Page::Tasks.title(),
+            self.tr("下载任务", "Tasks"),
             self.page == Page::Tasks,
             expansion,
             (active != 0).then_some(active),
@@ -689,7 +697,7 @@ impl Application {
             if nav_row(
                 ui,
                 Glyph::Settings,
-                Page::Settings.title(),
+                self.tr("设置", "Settings"),
                 self.page == Page::Settings,
                 expansion,
                 None,
@@ -1451,9 +1459,33 @@ impl Application {
     }
 
     fn settings_panel(&mut self, ui: &mut egui::Ui) {
-        heading(ui, "设置", "管理保存位置、下载偏好和网络连接。");
+        let en = self.is_en();
+        heading(
+            ui,
+            if en { "Settings" } else { "设置" },
+            if en {
+                "Manage download folder, language, preferences, and network."
+            } else {
+                "管理保存位置、界面语言、下载偏好和网络连接。"
+            },
+        );
 
-        settings_group(ui, "保存位置", |ui| {
+        settings_group(ui, if en { "Language" } else { "界面语言" }, |ui| {
+            let current = if self.core.config.english() {
+                "English"
+            } else {
+                "简体中文"
+            };
+            egui::ComboBox::from_id_salt("ui-language")
+                .selected_text(current)
+                .width(180.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.core.config.language, "zh".to_owned(), "简体中文");
+                    ui.selectable_value(&mut self.core.config.language, "en".to_owned(), "English");
+                });
+        });
+
+        settings_group(ui, if en { "Download Folder" } else { "保存位置" }, |ui| {
             settings_controls(ui, |ui| {
                 let browse_size = Vec2::new(62.0, SETTINGS_CONTROL_HEIGHT);
                 ui.add(
@@ -1461,7 +1493,9 @@ impl Application {
                         ui.available_width() - browse_size.x - ui.spacing().item_spacing.x,
                     ),
                 );
-                if ui.add(small_button("浏览").min_size(browse_size)).clicked()
+                if ui
+                    .add(small_button(if en { "Browse" } else { "浏览" }).min_size(browse_size))
+                    .clicked()
                     && let Some(path) = rfd::FileDialog::new().pick_folder()
                 {
                     self.core.config.download_dir = path.to_string_lossy().into_owned();
@@ -1590,7 +1624,7 @@ impl Application {
             let save = if self.retry_after_settings.is_some() {
                 "保存并重新解析"
             } else {
-                "保存设置"
+                if en { "Save Settings" } else { "保存设置" }
             };
             if ui.add(primary_button(save)).clicked() {
                 self.core.config.max_tasks = self.core.config.max_tasks.clamp(1, 5);
