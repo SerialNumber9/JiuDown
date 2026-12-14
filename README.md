@@ -36,13 +36,19 @@
 | **Web Resource & Feed Discovery** | Optional static and dynamic (Edge/Chrome CDP) web resource scraping, optional Scrapling worker support, and native RSS 2.0 / Media RSS / Atom / JSON Feed enclosure parsing. |
 | **Reliable & Minimal** | Concurrent download queue, speed limiting, strong-ETag HTTP resume, retry, system tray background mode, `Ctrl + Enter` quick resolve, and both Portable and Setup Windows builds. |
 
-## 🚀 Quick Start
+## 🚀 GUI Usage
 
-1. Paste one or more URLs (one per line) in **New Download** and press `Ctrl + Enter` (or click **Fetch**).
-2. Review resolved items:
-   - **Media / Torrents**: Pick quality, format, or files, then click **Download** or **Download All**.
-   - **X Profiles**: Click **One-Click Download All** to save all images and videos into `<Download Dir>\<Creator Folder>\`.
-3. Monitor progress in **Tasks**, and configure download directory, proxy, concurrency, speed limit, and web scraping in **Settings**.
+1. **Launch**: Download `JiuDown-*-Setup.exe` (installer) or `JiuDown-*-Portable.exe` (portable) from [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases) and open it.
+2. **Add links** in **New Download**:
+   - Paste one or more URLs (one per line) — supports video/audio sites, direct links, `magnet:?`, `thunder://`, `ipfs://`, X profile URLs (`https://x.com/<username>`), or catalog codes (`ABC-123`).
+   - You can also drag and drop local `.torrent` files directly into the input box.
+   - Press `Ctrl + Enter` (or click **Fetch**) to inspect available options.
+3. **Start downloading**:
+   - **Videos / Audio / Torrents**: Pick your preferred quality, format (`mp4`/`flv`/`mp3`/`wav`/original), or files, then click **Download** or **Download All**.
+   - **X Profiles**: Click **One-Click Download All** to save all images and MP4 videos into `<Download Dir>\<Creator Folder>\`.
+4. **Manage tasks & settings**:
+   - Switch to **Tasks** to view progress, speed, **Pause / Resume**, retry failed items, or open the output folder.
+   - Switch to **Settings** to change **Language (English / 简体中文)**, download folder, concurrency (up to 16), speed limit, proxy, subtitles/thumbnail embedding, and auto-open folder.
 
 ## 🖥️ Platform Support
 
