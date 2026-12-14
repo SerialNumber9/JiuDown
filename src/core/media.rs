@@ -284,6 +284,12 @@ fn download_once(
             command.args(["--postprocessor-args", "-ac 1"]);
         }
     }
+    if config.download_subtitles {
+        command.args(["--write-subs", "--write-auto-subs", "--sub-format", "srt/best"]);
+    }
+    if config.embed_thumbnail && !link.audio() {
+        command.arg("--embed-thumbnail");
+    }
     command
         .arg("--print")
         .arg("after_move:filepath")

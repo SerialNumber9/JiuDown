@@ -504,9 +504,13 @@ impl Application {
     }
 
     fn apply_patch(&mut self, id: String, patch: TaskPatch) {
+        let became_done = patch.state == Some(State::Done);
         let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) else {
             return;
         };
+        if task.state == State::Paused {
+            return;
+        }
         if let Some(title) = patch.title {
             task.link.title = title;
         }
@@ -543,6 +547,9 @@ impl Application {
         }
         if let Some(output) = patch.output {
             task.output = output;
+        }
+        if became_done && self.core.config.open_folder_when_done && self.active_tasks() == 0 {
+            let _ = open::that(&self.core.config.download_dir);
         }
     }
 
@@ -1383,6 +1390,21 @@ impl Application {
                     if task.state != State::Working && ui.add(small_button("移除")).clicked() {
                         self.tasks.remove(index);
                     }
+                    if matches!(task.state, State::Queued | State::Working)
+                        && ui.add(small_button("暂停")).clicked()
+                        && let Some(item) = self.tasks.get_mut(index)
+                    {
+                        item.state = State::Paused;
+                        item.started = false;
+                        item.speed.clear();
+                    }
+                    if task.state == State::Paused
+                        && ui.add(small_button("继续")).clicked()
+                        && let Some(item) = self.tasks.get_mut(index)
+                    {
+                        item.state = State::Queued;
+                        item.started = false;
+                    }
                     if task.state == State::Failed && ui.add(small_button("重试")).clicked() {
                         self.retry(id);
                     }
@@ -1437,6 +1459,7 @@ impl Application {
                         }
                         State::Done => "已完成".to_owned(),
                         State::Queued => "等待".to_owned(),
+                        State::Paused => "已暂停".to_owned(),
                     };
                     ui.add(
                         egui::Label::new(RichText::new(&detail).size(12.0).color(MUTED)).truncate(),
@@ -1529,6 +1552,22 @@ impl Application {
                 RichText::new("解析后会优先选中可用的匹配选项。")
                     .size(12.0)
                     .color(MUTED),
+            );
+            ui.checkbox(
+                &mut self.core.config.download_subtitles,
+                if en { "Download subtitles" } else { "下载字幕" },
+            );
+            ui.checkbox(
+                &mut self.core.config.embed_thumbnail,
+                if en { "Embed thumbnail" } else { "嵌入视频封面" },
+            );
+            ui.checkbox(
+                &mut self.core.config.open_folder_when_done,
+                if en {
+                    "Open folder when all downloads finish"
+                } else {
+                    "全部下载完成后打开目录"
+                },
             );
         });
         settings_group(ui, "网页抓取", |ui| {
@@ -2113,7 +2152,7 @@ fn preferred_quality(levels: &[crate::model::Level], preferred: &str) -> usize {
 
 fn state_color(state: State) -> Color32 {
     match state {
-        State::Queued => MUTED,
+        State::Queued | State::Paused => MUTED,
         State::Working => ACCENT,
         State::Done => GOOD,
         State::Failed => BAD,

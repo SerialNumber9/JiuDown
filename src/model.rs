@@ -11,6 +11,7 @@ pub const MAX_COMPONENT_BYTES: u64 = 100 * 1024 * 1024;
 pub enum State {
     Queued,
     Working,
+    Paused,
     Done,
     Failed,
 }
@@ -20,6 +21,7 @@ impl State {
         match self {
             Self::Queued => "等待",
             Self::Working => "进行中",
+            Self::Paused => "已暂停",
             Self::Done => "完成",
             Self::Failed => "失败",
         }
@@ -335,6 +337,12 @@ pub struct Config {
     pub web_scraping: WebScraping,
     #[serde(default)]
     pub scrape_with_scrapling: bool,
+    #[serde(default)]
+    pub download_subtitles: bool,
+    #[serde(default)]
+    pub embed_thumbnail: bool,
+    #[serde(default)]
+    pub open_folder_when_done: bool,
 }
 
 impl Config {
@@ -358,6 +366,9 @@ impl Default for Config {
             language: default_language(),
             web_scraping: WebScraping::default(),
             scrape_with_scrapling: false,
+            download_subtitles: false,
+            embed_thumbnail: false,
+            open_folder_when_done: false,
         }
     }
 }
@@ -512,5 +523,35 @@ mod tests {
         let task = Task::new(pending);
         assert_eq!(task.state, State::Queued);
         assert_eq!(task.link.quality(), "720P");
+    }
+
+    #[test]
+    fn subtitle_thumbnail_and_auto_open_defaults_and_backward_compat() {
+        let defaults = Config::default();
+        assert!(!defaults.download_subtitles);
+        assert!(!defaults.embed_thumbnail);
+        assert!(!defaults.open_folder_when_done);
+
+        let mut legacy = serde_json::to_value(&defaults).unwrap();
+        for key in [
+            "download_subtitles",
+            "embed_thumbnail",
+            "open_folder_when_done",
+        ] {
+            legacy.as_object_mut().unwrap().remove(key);
+        }
+        let mut config: Config = serde_json::from_value(legacy).unwrap();
+        assert!(!config.download_subtitles);
+        assert!(!config.embed_thumbnail);
+        assert!(!config.open_folder_when_done);
+
+        config.download_subtitles = true;
+        config.embed_thumbnail = true;
+        config.open_folder_when_done = true;
+        let round_trip: Config =
+            serde_json::from_value(serde_json::to_value(&config).unwrap()).unwrap();
+        assert!(round_trip.download_subtitles);
+        assert!(round_trip.embed_thumbnail);
+        assert!(round_trip.open_folder_when_done);
     }
 }
