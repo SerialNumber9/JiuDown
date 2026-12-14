@@ -74,6 +74,16 @@ Search public torrent indexers in parallel for a catalog code (e.g. `ABC-123`) o
 CLI magnet-search "ABC-123"
 ```
 
+## AI-Driven Classification & Failure Diagnosis
+
+Because this skill is operated by an AI agent, do **not** rely solely on rigid rule-based routing:
+
+- **Adaptive intent classification**: When the user gives an ambiguous input (e.g. a non-standard code, a bare handle, a short share text, or an unfamiliar site), use your own judgment to choose between `read`, `fetch`, `x-profile`, `magnet-search`, and `probe` (or combine them).
+- **Self-directed failure analysis**: When any command fails or returns empty resources, inspect the returned JSON (`error`, HTTP status, `truncated`, `dynamic`, or fetched HTML) and diagnose the root cause yourself:
+  - Client-rendered SPA / missing dynamic media → ask user permission and retry with `--dynamic`, or use `fetch` to inspect raw HTML/JSON payloads.
+  - Login wall / sensitive content / rate limit (HTTP 401/403/429) → explain the exact blocker to the user and suggest proxy/login alternatives (never bypass CAPTCHAs or access controls).
+  - Unrecognized format or noisy results → refine the query, filter/rank the returned `resources` semantically yourself, and present the best candidates to the user.
+
 `fetch` saves the raw page response to `--out` and returns the same resource information as `read`, plus:
 
 - `content_file`: path to the saved page.

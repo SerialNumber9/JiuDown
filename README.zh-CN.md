@@ -66,7 +66,7 @@ uv pip install --python TEMP/scrapling-venv/Scripts/python.exe -r tools/scrape-w
 powershell -ExecutionPolicy Bypass -File tools/build_dist.ps1 -IncludeScrapling
 ```
 
-> 更多工程规格与验收说明见 [spec/README.md](spec/README.md) 与 [FUNCTIONS.md](FUNCTIONS.md)。
+> 完整功能清单见 [FUNCTIONS.md](FUNCTIONS.md)。
 
 ## 📄 开源协议
 
