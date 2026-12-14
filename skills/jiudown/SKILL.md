@@ -6,7 +6,7 @@ description: >-
   Prefer `read` for page understanding, `fetch` when page content must be saved locally, and `download` only for a specific selected resource. Both read and fetch use static HTTP by default; use `--dynamic` only with explicit user permission.
 license: SEE-LICENSES.md
 compatibility: >-
-  Bundled Windows x64 CLI and runtime components are included in bin/. Static reading and fetch need network access; dynamic rendering additionally needs a local Edge or Chrome installation.
+  Supports Windows x64 and Linux x86_64 via the native standalone `jiudown-cli` (`jiudown-cli.exe` on Windows, `jiudown-cli` on Linux/Unix). Static reading and fetch need network access; dynamic rendering additionally needs a local Edge, Chrome, or Chromium installation.
 metadata:
   version: 0.2.0
   portability: agent-agnostic
@@ -23,9 +23,9 @@ Use `read` for page understanding, `fetch` when the page itself must be saved lo
 Resolve the executable in this order:
 
 1. `${JIUDOWN_SKILL_CLI}` if set.
-2. The native standalone `jiudown-cli.exe` (built from the repository root via `cargo build --release --bin jiudown-cli`, zero GUI/window overhead).
-3. The bundled `target/release/jiudown-skill.exe` or `jiudown-skill.exe` at the skill root.
-4. The wrapper `scripts/jiudown.ps1` on Windows or `scripts/jiudown.sh` on Unix-like systems.
+2. The native standalone `jiudown-cli` (`jiudown-cli.exe` on Windows, `jiudown-cli` on Linux/macOS — built via `cargo build --release --bin jiudown-cli`, or in `PATH`, zero GUI/window overhead).
+3. The bundled `target/release/jiudown-skill` (`.exe` on Windows) or `jiudown-skill` at the skill root.
+4. The wrapper `scripts/jiudown.ps1` on Windows or `scripts/jiudown.sh` on Linux/macOS.
 
 If no CLI is found, report that and stop. Never start a GUI application or an interactive browser as a substitute.
 
