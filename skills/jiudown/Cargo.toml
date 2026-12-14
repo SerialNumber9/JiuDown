@@ -1,7 +1,8 @@
 [package]
 name = "jiudown-skill"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
+license = "Apache-2.0"
 description = "Headless downloader CLI for any agent"
 default-run = "jiudown-skill"
 
@@ -12,6 +13,8 @@ reqwest = { version = "0.13", default-features = false, features = ["blocking", 
 zip = { version = "9", default-features = false, features = ["deflate"] }
 uuid = { version = "1", features = ["v4"] }
 url = "2"
+percent-encoding = "2.3"
+roxmltree = "0.21.2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }

@@ -8,7 +8,7 @@ license: SEE-LICENSES.md
 compatibility: >-
   Bundled Windows x64 CLI and runtime components are included in bin/. Static reading and fetch need network access; dynamic rendering additionally needs a local Edge or Chrome installation.
 metadata:
-  version: 0.1.3
+  version: 0.2.0
   portability: agent-agnostic
 ---
 
@@ -56,6 +56,22 @@ Default `read` is static HTTP only. It does not run scripts, use personal browse
 
 ```bash
 CLI fetch "https://example.com/article" --out "D:/pages/article.html"
+```
+
+## X (Twitter) profile batch media extraction: x-profile
+
+Extract all original images (`name=orig`) and highest-bitrate MP4 videos from an X profile URL, returning a ready-to-download resource list and a sanitized creator `folder` name:
+
+```bash
+CLI x-profile "https://x.com/<username>"
+```
+
+## Fastest magnet link search: magnet-search
+
+Search public torrent indexers in parallel for a catalog code (e.g. `ABC-123`) or keyword, ranked by seeder count and swarm health (`speed_score`), with the fastest source marked as `recommended: true`:
+
+```bash
+CLI magnet-search "ABC-123"
 ```
 
 `fetch` saves the raw page response to `--out` and returns the same resource information as `read`, plus:

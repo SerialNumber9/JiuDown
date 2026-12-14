@@ -1,9 +1,11 @@
 mod bt;
 mod core;
+mod magnet_search;
 mod model;
 mod paths;
 mod scrape;
 mod session;
+mod x_profile;
 
 use std::{fs, path::PathBuf, process::ExitCode};
 
@@ -54,8 +56,24 @@ fn load_config() -> model::Config {
 fn run(command: &str, rest: &[String]) -> Result<Value, String> {
     match command {
         "help" | "--help" | "-h" => Ok(json!({
-            "commands": ["doctor", "read", "fetch", "probe", "download", "status", "config", "records", "install-runtime"],
+            "commands": ["doctor", "read", "fetch", "probe", "x-profile", "magnet-search", "download", "status", "config", "records", "install-runtime"],
         })),
+        "x-profile" => {
+            let url = rest
+                .iter()
+                .find(|a| !a.starts_with("--"))
+                .cloned()
+                .ok_or_else(|| "invalid_url: X profile URL is required".to_owned())?;
+            x_profile::discover(&url, &load_config())
+        }
+        "magnet-search" => {
+            let query = rest
+                .iter()
+                .find(|a| !a.starts_with("--"))
+                .cloned()
+                .ok_or_else(|| "invalid_query: catalog code or keyword is required".to_owned())?;
+            magnet_search::search(&query, &load_config())
+        }
         "doctor" => Ok(session::doctor()),
         "read" => {
             let url = rest
