@@ -13,8 +13,10 @@ use std::{
 mod audio;
 mod components;
 mod dash;
+mod ext_scrapers;
 mod gallery;
 mod hls;
+mod m3u8dl;
 mod media;
 mod progressive;
 mod resolver;

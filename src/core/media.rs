@@ -278,6 +278,7 @@ fn download_once(
             .arg("--limit-rate")
             .arg(format!("{}K", config.speed_limit));
     }
+    apply_youtube_acceleration(&mut command, &link.url, config);
     if link.audio() && direct {
         command.args(["-x", "--audio-format", link.format()]);
         if link.channel_index == 0 {
@@ -339,6 +340,29 @@ fn download_once(
         return Ok(final_path);
     }
     convert_output(&final_path, &ffmpeg_path, link, id, tx)
+}
+
+fn is_youtube_url(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|parsed| {
+        let host = parsed.host_str().unwrap_or_default();
+        crate::routing::host_matches(host, "youtube.com")
+            || crate::routing::host_matches(host, "youtu.be")
+    })
+}
+
+fn apply_youtube_acceleration(command: &mut Command, url: &str, config: &Config) {
+    if is_youtube_url(url) && config.speed_limit == 0 {
+        command.args([
+            "-N",
+            "8",
+            "--http-chunk-size",
+            "10M",
+            "--retries",
+            "5",
+            "--fragment-retries",
+            "5",
+        ]);
+    }
 }
 
 fn stream_lines<R: Read + Send + 'static>(reader: R, tx: Sender<String>) {
@@ -470,5 +494,54 @@ mod tests {
         let resolved = read_info(&info, url);
         assert_eq!(resolved.levels.len(), 1);
         assert_eq!(resolved.levels[0].selector, "http-700");
+    }
+
+    #[test]
+    fn youtube_acceleration_applies_only_when_unthrottled() {
+        let unthrottled = Config::default();
+        for url in [
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://youtu.be/dQw4w9WgXcQ",
+        ] {
+            let mut command = Command::new("yt-dlp.exe");
+            apply_youtube_acceleration(&mut command, url, &unthrottled);
+            let args: Vec<_> = command
+                .get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect();
+            assert_eq!(
+                args,
+                vec![
+                    "-N",
+                    "8",
+                    "--http-chunk-size",
+                    "10M",
+                    "--retries",
+                    "5",
+                    "--fragment-retries",
+                    "5",
+                ]
+            );
+        }
+
+        let throttled = Config {
+            speed_limit: 512,
+            ..Config::default()
+        };
+        let mut command = Command::new("yt-dlp.exe");
+        apply_youtube_acceleration(
+            &mut command,
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            &throttled,
+        );
+        assert_eq!(command.get_args().count(), 0);
+
+        let mut command = Command::new("yt-dlp.exe");
+        apply_youtube_acceleration(
+            &mut command,
+            "https://www.bilibili.com/video/BV1xx411c7mD",
+            &unthrottled,
+        );
+        assert_eq!(command.get_args().count(), 0);
     }
 }
