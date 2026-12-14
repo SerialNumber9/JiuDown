@@ -28,9 +28,11 @@ impl Browser {
         while Instant::now() < limit {
             match self.process.child.try_wait() {
                 Ok(None) => thread::sleep(Duration::from_millis(25)),
-                _ => break,
+                _ => return,
             }
         }
+        let _ = self.process.child.kill();
+        let _ = self.process.child.wait();
     }
 }
 
@@ -119,7 +121,15 @@ pub(super) fn open_persistent(
     headless: bool,
 ) -> Result<Browser, String> {
     fs::create_dir_all(profile_dir).map_err(|err| err.to_string())?;
-    let _ = fs::remove_file(profile_dir.join("DevToolsActivePort"));
+    for stale in [
+        "DevToolsActivePort",
+        "SingletonLock",
+        "SingletonCookie",
+        "SingletonSocket",
+        "lockfile",
+    ] {
+        let _ = fs::remove_file(profile_dir.join(stale));
+    }
     open_dir(proxy, profile_dir, headless)
 }
 
@@ -132,7 +142,7 @@ fn open_dir(proxy: &str, profile_dir: &Path, headless: bool) -> Result<Browser, 
     data_arg.push(profile_dir);
     let mut command = process::command(&browser);
     if headless {
-        command.arg("--headless");
+        command.arg("--headless=new");
     }
     command
         .args([
