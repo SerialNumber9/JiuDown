@@ -2,6 +2,8 @@
 # Install the same small, self-contained skill directory for the caller unless explicit targets are supplied.
 param(
     [string[]] $Agents = @('auto'),
+    [ValidatePattern('^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$')]
+    [string] $DshProfile = 'desktop',
     [switch] $SkillOnly,
     [switch] $Full
 )
@@ -20,6 +22,7 @@ $homes = @{
 }
 $targets = @()
 $plugin = $false
+$dshPlugin = $false
 $repo = Split-Path -Parent (Split-Path -Parent $source)
 $market = Join-Path $codex 'jiudown-marketplace'
 $manifest = Join-Path $repo '.agents/plugins/marketplace.json'
@@ -27,6 +30,13 @@ $descriptor = Join-Path $repo 'skills/.codex-plugin/plugin.json'
 foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
     if (!$homes.ContainsKey($agent)) { throw "Expected antigravity, codex or dsh, got $agent" }
     $dest = Join-Path $homes[$agent] 'skills\jiudown'
+    if ($agent -eq 'dsh' -and !$SkillOnly) {
+        if (!(Test-Path -LiteralPath "$repo/dsh/index.mjs") -or !(Get-Command dsh -ErrorAction SilentlyContinue)) {
+            throw 'Native dsh installation requires a checkout and the dsh CLI. Use -SkillOnly for standalone mode.'
+        }
+        $dshPlugin = $true
+        continue
+    }
     if ($agent -eq 'codex' -and !$SkillOnly) {
         $client = $env:CODEX_APP_RUNTIME_CLI_PATH
         if (!$client -or ![IO.File]::Exists($client)) {
@@ -60,7 +70,7 @@ foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
 $manager = Join-Path $source 'scripts\runtime.ps1'
 # Register Antigravity even offline. Its wrapper fetches the core on first use.
 $cli = $null
-if ($Full -or ($Agents -join ',') -match 'dsh' -or ($SkillOnly -and ($Agents -join ',') -match 'codex')) { $cli = & $manager core }
+if ($Full -or ($SkillOnly -and ($Agents -join ',') -match 'codex|dsh')) { $cli = & $manager core }
 if ($Full) {
     foreach ($group in 'scrape','bt','media','project') { & $manager $group }
 }
@@ -86,6 +96,10 @@ foreach ($dest in $targets) {
     } finally {
         if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
     }
+}
+if ($dshPlugin) {
+    & dsh plugin --profile $DshProfile add "link:$repo"
+    if ($LASTEXITCODE) { throw 'dsh plugin installation failed' }
 }
 if ($plugin) {
     # Keep the marketplace outside the checkout. Codex copies the whole plugin

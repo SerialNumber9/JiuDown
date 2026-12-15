@@ -5,10 +5,16 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="jiudown"
 FORCE=0
 SKILL_ONLY=0
+DSH_PROFILE=desktop
 AGENTS="auto"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --dsh-profile)
+      DSH_PROFILE="${2:?--dsh-profile requires a profile name}"
+      [[ "$DSH_PROFILE" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] || exit 1
+      shift 2
+      ;;
     --skill-only)
       SKILL_ONLY=1
       shift
@@ -22,7 +28,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --help|-h)
-      echo "Usage: $0 [--agents auto|all|antigravity,claude,codex,dsh,cursor,gemini] [--force] [--skill-only]"
+      echo "Usage: $0 [--agents auto|all|antigravity,claude,codex,dsh,cursor,gemini] [--force] [--skill-only] [--dsh-profile NAME]"
       exit 0
       ;;
     *)
@@ -104,6 +110,17 @@ for agent in "${SELECTED[@]}"; do
   destinations+=("$dest")
 done
 for dest in "${destinations[@]}"; do
+  if [[ "$dest" == "$HOME/.dsh/skills/$NAME" && $SKILL_ONLY == 0 ]]; then
+    root="$(cd "$REPO/../.." && pwd)"
+    client="$(command -v dsh || command -v dsh.cmd || true)"
+    if [[ -z "$client" || ! -f "$root/dsh/index.mjs" ]]; then
+      echo "Native dsh installation requires a checkout and dsh CLI. Use --skill-only for standalone mode." >&2
+      exit 1
+    fi
+    if command -v cygpath >/dev/null; then root="$(cygpath -m "$root")"; fi
+    "$client" plugin --profile "$DSH_PROFILE" add "link:$root"
+    continue
+  fi
   if [[ "$dest" == "${CODEX_HOME:-$HOME/.codex}/skills/$NAME" && $SKILL_ONLY == 0 ]]; then
     root="$(cd "$REPO/../.." && pwd)"
     market="${CODEX_HOME:-$HOME/.codex}/jiudown-marketplace"

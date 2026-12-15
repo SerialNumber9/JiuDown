@@ -1,0 +1,42 @@
+{
+  "name": "dsh-plugin-jiudown",
+  "version": "0.2.2",
+  "description": "JiuDown web reader and download skill for DeepSeek Harness",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SerialNumber9/JiuDown.git"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "jiudown",
+    "agent-skills"
+  ],
+  "type": "module",
+  "main": "./dsh/index.mjs",
+  "exports": {
+    ".": "./dsh/index.mjs",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "dsh/index.mjs",
+    "cordis.patch.yml",
+    "README.zh-CN.md",
+    "skills/jiudown/SKILL.md",
+    "skills/jiudown/README.md",
+    "skills/jiudown/LICENSES.md",
+    "skills/jiudown/references/*.md",
+    "skills/jiudown/scripts/*.ps1",
+    "skills/jiudown/scripts/*.sh",
+    "skills/jiudown/scripts/runtime.json",
+    "skills/jiudown/tools/scrape-worker/static_cli.py",
+    "skills/jiudown/tools/scrape-worker/resource_types.py"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

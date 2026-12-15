@@ -7,7 +7,12 @@ or run `powershell -NoProfile -File tools/install-skill-fast.ps1 -Agents codex`
 from this directory in a checkout. The installer registers a compact local
 marketplace under `$CODEX_HOME/jiudown-marketplace` and installs the plugin
 through Codex CLI. Use `-SkillOnly` or `--skill-only` only for standalone use.
-For dsh pass `-Agents dsh`. Register only the requested agent.
+For dsh pass `-Agents dsh -DshProfile desktop` or use
+`bash tools/install-skill.sh --agents dsh --dsh-profile desktop` on Unix.
+The installer links this checkout into the selected profile. Keep it in
+place. For a portable package run `npm pack --ignore-scripts` at the repo
+root and install the resulting archive with `dsh plugin --profile desktop add PATH`.
+Reload the profile to activate the skill. Register only the requested agent.
 
 The launcher uses a shared versioned cache under `%LOCALAPPDATA%\JiuDown\skill`.
 The Skill CLI keeps configuration and records outside the versioned cache.

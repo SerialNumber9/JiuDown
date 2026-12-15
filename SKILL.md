@@ -12,6 +12,11 @@ If the caller is unknown, ask which agent to install for.
 
 ## Choose one route
 
+- For DeepSeek Harness (dsh), install the Cordis plugin in the requesting
+  profile. For the desktop app run `dsh plugin --profile desktop add https://codeload.github.com/SerialNumber9/JiuDown/tar.gz/refs/heads/main`.
+  Replace `desktop` for a different profile. Keep a local checkout if using
+  the linked installer below. Reload that profile and check for `jiudown`.
+  Do not also install a standalone skill.
 - For Codex, install the native plugin. From GitHub use
   `codex plugin marketplace add https://github.com/SerialNumber9/JiuDown.git` then
   `codex plugin add jiudown@jiudown-tools`. From a checkout use the Windows

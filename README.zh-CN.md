@@ -28,9 +28,17 @@ codex plugin add jiudown@jiudown-tools
 codex plugin list -m jiudown-tools --json
 ```
 
+### DeepSeek Harness 原生插件
+
+在目标 profile 中安装 JiuDown。桌面版使用以下命令，其他 profile 请替换 `desktop`。重新载入 profile 后即可调用 `jiudown`。无需另装独立 Skill。
+
+```sh
+dsh plugin --profile desktop add https://codeload.github.com/SerialNumber9/JiuDown/tar.gz/refs/heads/main
+```
+
 ### Windows x64 本地安装
 
-已有仓库时，在根目录运行下方命令即可注册本地插件。dsh 用户将 `codex` 替换为 `dsh`。仅需旧版独立技能时加 `-SkillOnly`。
+已有仓库时，在根目录运行下方命令即可注册本地插件。dsh 用户将 `codex` 替换为 `dsh`，可加 `-DshProfile NAME`。本地链接安装后请保留仓库。仅需旧版独立技能时加 `-SkillOnly`。
 
 ```powershell
 powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents codex

@@ -21,6 +21,10 @@ Use `read` for page understanding, `fetch` when the page itself must be saved lo
 Automatic native installation requires Windows x64 and PowerShell 5.1 or later.
 Static fallback requires Python 3.9 or later.
 
+When loaded by the DeepSeek Harness plugin `dsh-plugin-jiudown`, run the
+wrapper from the registered resource directory. The agent and user can invoke
+`jiudown` directly. No standalone registration is needed.
+
 Codex uses the native plugin `jiudown@jiudown-tools` by default. When loaded
 as `jiudown:jiudown`, use this SKILL.md's directory for all relative paths.
 Do not register a second standalone skill.
@@ -107,7 +111,7 @@ Use a list or `all` only when the user explicitly requests those targets.
 | **Antigravity** | `~/.gemini/config/skills/jiudown` | Global skill for Antigravity App and CLI. Reload the App if its list is stale. |
 | **Claude Code** | `~/.claude/skills/jiudown` | Native skill discovery; parse JSON stdout directly |
 | **Codex** | `jiudown@jiudown-tools` | Native plugin. Use `-SkillOnly` for standalone discovery. |
-| **dsh** | `~/.dsh/skills/jiudown` | Same wrapper and JSON output as Codex |
+| **dsh** | `dsh-plugin-jiudown` | Cordis bundle in the selected profile. Use `-SkillOnly` for standalone mode. |
 | **Cursor** | `~/.cursor/skills/jiudown` | Workspace/global skill discovery |
 | **Gemini CLI** | `~/.gemini/skills/jiudown` | Native Gemini CLI skill discovery |
 

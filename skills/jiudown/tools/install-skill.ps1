@@ -2,6 +2,8 @@
 param(
     [string] $Repo = (Split-Path -Parent $PSScriptRoot),
     [string[]] $Agents = @('auto'),
+    [ValidatePattern('^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$')]
+    [string] $DshProfile = 'desktop',
     [switch] $SkillOnly,
     [switch] $Force
 )
@@ -58,7 +60,7 @@ if ($selected -contains 'antigravity') {
 
 $native = @($selected | Where-Object { $_ -in 'codex','dsh' })
 if ($native.Count) {
-    & (Join-Path $repo 'tools/install-skill-fast.ps1') -Agents $native -SkillOnly:$SkillOnly
+    & (Join-Path $repo 'tools/install-skill-fast.ps1') -Agents $native -DshProfile $DshProfile -SkillOnly:$SkillOnly
     $selected = @($selected | Where-Object { $_ -notin 'codex','dsh' })
 }
 
