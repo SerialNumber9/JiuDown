@@ -2,7 +2,7 @@
 
 # JiuDown
 
-**极简、高速的 Windows 桌面下载器（Rust）**
+**面向 AI Agent 的原生 CLI 下载器与 Skill（附可选 Windows / Linux 桌面 GUI），基于 Rust 构建**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
@@ -31,7 +31,7 @@
 | 模块 | 能力说明 |
 | :--- | :--- |
 | **视频与音频** | 先解析可用清晰度，再逐条选择画质、封装格式（`mp4` / `flv` / `mp3` / `wav` / 原始音视频）与声道；支持原生 HLS、DASH、MP4/WebM/MKV 直链与常见音频直链。 |
-| **X（Twitter）博主主页批量抓取** | 直接粘贴博主主页链接（如 `https://x.com/<username>`），自动抓取该博主发布的全部图片（原图 `name=orig`）与最高码率 MP4 视频；独立持久化登录会话，**无需关闭日常浏览器**；支持**一键全部下载**并自动按博主归类到独立子文件夹。 |
+| **X 与 Pixiv 批量抓取** | 直接粘贴 X 博主主页（`https://x.com/<username>`）或 Pixiv 作品/画师（`https://www.pixiv.net/artworks/<pid>`、`pid:<id>`、`https://www.pixiv.net/users/<uid>`），批量提取全部原图与最高码率 MP4 视频，支持**一键全部下载**并自动按作者归类到独立子文件夹。 |
 | **BitTorrent 与番号磁力检索** | 支持 BT v1 / 混合 / 纯 v2 磁力链与本地 `.torrent` 拖入，可勾选单文件下载；输入编号（如 `ABC-123`）自动多源并行检索磁力链，按做种/下载健康度智能推荐 **⚡ 最速下载源**。 |
 | **网页资源与订阅抓取** | 支持静态网页资源发现、Edge/Chrome 动态渲染抓取、可选 Scrapling 兼容组件，以及 RSS 2.0 / Media RSS / Atom / JSON Feed 附件解析。 |
 | **可靠传输与极简体验** | 支持队列并发、限速、断点续传（强 ETag 校验）、失败重试、系统托盘后台下载、`Ctrl + Enter` 快捷解析与便携/安装双版本分发。 |
@@ -77,6 +77,10 @@ jiudown-cli probe "https://example.com/video.mp4"
 
 # 批量提取 X 博主主页全部原图与最高码率 MP4
 jiudown-cli x-profile "https://x.com/<username>"
+
+# 提取 Pixiv 单作品（链接或 pid:<id>）或画师主页全部原图
+jiudown-cli pixiv "pid:12345678"
+jiudown-cli pixiv "https://www.pixiv.net/users/<uid>"
 
 # 番号多源并行检索最速磁力链
 jiudown-cli magnet-search "ABC-123"

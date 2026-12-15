@@ -2,7 +2,7 @@
 
 # JiuDown
 
-**Minimal, high-speed desktop downloader for Windows, built with Rust.**
+**Agent-native CLI downloader & Skill (with optional Windows/Linux desktop GUI), built in Rust.**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
@@ -31,7 +31,7 @@
 | Area | Highlights |
 | :--- | :--- |
 | **Video & Audio** | Inspects available qualities before downloading; per-link quality, container (`mp4` / `flv` / `mp3` / `wav` / original stream), and channel selection; native Rust support for HLS, DASH, direct MP4/WebM/MKV, and common audio formats. |
-| **X (Twitter) Profile Batch Scraper** | Paste any X profile URL (`https://x.com/<username>`) to fetch all posted images (upgraded to original `name=orig`) and highest-bitrate MP4 videos. Uses an isolated persistent browser session (**no need to close your daily browser**), supports **one-click download all**, and automatically organizes each creator's files into a dedicated subfolder. |
+| **X & Pixiv Batch Scrapers** | Paste any X profile (`https://x.com/<username>`) or Pixiv artwork/artist (`https://www.pixiv.net/artworks/<pid>`, `pid:<id>`, `https://www.pixiv.net/users/<uid>`) to fetch all original images & highest-bitrate MP4 videos, with **one-click download all** and per-creator folder organization. |
 | **BitTorrent & Fastest Magnet Search** | Supports BT v1, hybrid, and v2 magnet links plus drag-and-drop `.torrent` files with selective file downloading. Entering a catalog code (e.g. `ABC-123`) searches public indexers in parallel and ranks the **⚡ fastest source** by seeder count and swarm health. |
 | **Web Resource & Feed Discovery** | Optional static and dynamic (Edge/Chrome CDP) web resource scraping, optional Scrapling worker support, and native RSS 2.0 / Media RSS / Atom / JSON Feed enclosure parsing. |
 | **Reliable & Minimal** | Concurrent download queue, speed limiting, strong-ETag HTTP resume, retry, system tray background mode, `Ctrl + Enter` quick resolve, and both Portable and Setup Windows builds. |
@@ -77,6 +77,10 @@ jiudown-cli probe "https://example.com/video.mp4"
 
 # Extract all original images & highest-bitrate MP4s from an X profile
 jiudown-cli x-profile "https://x.com/<username>"
+
+# Extract Pixiv artwork (by URL or pid:<id>) or artist profile
+jiudown-cli pixiv "pid:12345678"
+jiudown-cli pixiv "https://www.pixiv.net/users/<uid>"
 
 # Parallel fastest magnet search by catalog code
 jiudown-cli magnet-search "ABC-123"
