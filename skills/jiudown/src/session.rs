@@ -232,12 +232,17 @@ pub fn doctor() -> Value {
             missing.push(name.to_owned());
         }
     }
+    if crate::runtime::managed() && !paths::exe_dir().join("jiudown-cli.exe").is_file() {
+        missing.push("jiudown-cli.exe".to_owned());
+    }
     json!({
         "root": paths::root().to_string_lossy(),
         "bin": bin.to_string_lossy(),
         "data": paths::data().to_string_lossy(),
         "download_dir": Config::default().download_dir,
-        "ok": missing.is_empty(),
+        "runtime": if crate::runtime::managed() { "native-lazy" } else { "native" },
+        "fully_installed": missing.is_empty(),
+        "ok": missing.is_empty() || crate::runtime::managed(),
         "missing": missing,
     })
 }

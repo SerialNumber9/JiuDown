@@ -4,7 +4,7 @@ All commands print one JSON object to stdout and exit `0` on success, nonzero on
 
 ## `doctor`
 
-Reports resolved paths and missing bundled components.
+Reports runtime mode, resolved paths and missing components. In native-lazy mode, missing tools install on first use.
 
 ```json
 {"ok":true,"command":"doctor","data":{"ok":true,"missing":[]}}
@@ -140,4 +140,4 @@ The current CLI uses the `download_failed` envelope code for failures. Match fai
 - `timeout`: probe or download timed out.
 - `unsupported_selection`: invalid format or selection.
 - `download_failed`: worker/process failure or closed event channel.
-- `install-runtime` failures: this bundled skill does not install runtimes; all components are included in `bin/`.
+- `install-runtime` failures: use the Windows wrapper with `install-runtime --yes`. Check network access and the pinned assets before retrying.

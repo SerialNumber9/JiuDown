@@ -1,0 +1,71 @@
+{
+  "tag": "skill-v0.2.1-win64",
+  "assets": [
+    {
+      "id": "core",
+      "group": "core",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.1-win64/jiudown-core-windows-x64.zip",
+      "size": 2515612,
+      "sha256": "8298ebf7ba4d2ceffbd84611944ba0f20c8ad0b27366e52d0c970a8c5d4ab724",
+      "files": {
+        "jiudown-skill.exe": "273081c8ef2980e7ce21b0ad0478f0baf91245ae21fea812c94e9f03565792b5",
+        "LICENSE": "0736e85d54d484597a1aa86b54991d6519f03e7d41be9f63fe1c4f975bf782ad"
+      }
+    },
+    {
+      "id": "project",
+      "group": "project",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.1-win64/jiudown-project-windows-x64.zip",
+      "size": 3464768,
+      "sha256": "93ec9e283a12e6a231bb0d09e86486b583f689dde0fe2082ed5c761919c2427f",
+      "files": {
+        "jiudown-cli.exe": "9af4610558e66bba2b3faabfda725e9adea639a2f661f36c553d3eaeb53e6807"
+      }
+    },
+    {
+      "id": "bt",
+      "group": "bt",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.1-win64/jiudown-bt-windows-x64.zip",
+      "size": 10598623,
+      "sha256": "edc5685ee40f8256b7535ea0d26e83fb9c412ae7fe1249e2f619f9972d4f6d34",
+      "files": {
+        "jiudown-bt.exe": "dc6806c4f18e1647c4975c6067dbe998c88dac8762ec03879cc6c6f726576703",
+        "anacrolix-torrent-LICENSE.txt": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+        "anacrolix-torrent-SOURCE.txt": "35555a9f09a04499a53913c6ebf754cb61507165a3ba5b465b523c934e16ccd2"
+      }
+    },
+    {
+      "id": "scrape",
+      "group": "scrape",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.1-win64/jiudown-scrape-windows-x64.zip",
+      "size": 110109843,
+      "sha256": "f914377be98cb41d70bff098801f4d17d8df606fe4929d34557a7c5f1fb131e0",
+      "files": {
+        "jiudown-scrape.exe": "91ba758fe3d7d99d683496b2113872ce023dc78141c267255f591d6b851ab8b9",
+        "Scrapling-LICENSE.txt": "5c782ef0346e4fbfe0dc76fd435f181a0f1e4a1a7a6b13c169c6e74314ff5964",
+        "Scrapling-DEPENDENCIES.txt": "3e1d0f6e806066f0315e4551c97a5cf0cca010895764372a3c45e7c4ad315be1"
+      }
+    },
+    {
+      "id": "yt",
+      "group": "media",
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe",
+      "size": 23676803,
+      "sha256": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6",
+      "files": {
+        "yt-dlp.exe": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6"
+      }
+    },
+    {
+      "id": "ffmpeg",
+      "group": "media",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+      "size": 119467219,
+      "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+      "files": {
+        "ffmpeg.exe": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+        "ffprobe.exe": "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08"
+      }
+    }
+  ]
+}

@@ -1,55 +1,48 @@
 #requires -Version 5.1
+# Install the same small, self-contained skill directory for both agents.
 param(
-    [string] $RepoSlug = 'SerialNumber9/JiuDown',
-    [string] $Version = 'latest',
-    [ValidateSet('dsh')] [string] $Agents = 'dsh',
-    [string] $BundlePath,
-    [ValidatePattern('^[a-fA-F0-9]{64}$')] [string] $Sha256,
-    [switch] $Lite
+    [string[]] $Agents = @('codex','dsh'),
+    [switch] $Full
 )
-
 $ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-$parent = Join-Path $env:USERPROFILE '.dsh\skills'
-$dest = Join-Path $parent 'jiudown'
-if (Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue) {
-    throw "Existing skill left intact: $dest. Move it aside before installing."
-}
-[IO.Directory]::CreateDirectory($parent) | Out-Null
-$id = [guid]::NewGuid().ToString('N')
-# Extract on the same volume. Publish only after verification.
-$stage = Join-Path $parent ".jiudown-$id"
-$download = Join-Path $parent ".jiudown-$id.zip"
-$asset = if ($Lite) { 'JiuDown-skill-windows-x64-lite.zip' } else { 'JiuDown-skill-windows-x64.zip' }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-try {
-    if ($BundlePath) {
-        $zip = (Resolve-Path -LiteralPath $BundlePath).Path
-        if (-not $Sha256) { $Sha256 = ((Get-Content -LiteralPath "$zip.sha256" -First 1) -split '\s+')[0] }
-    } else {
-        $release = if ($Version -eq 'latest') { 'latest/download' } else { "download/$Version" }
-        $url = "https://github.com/$RepoSlug/releases/$release/$asset"
-        if (-not $Sha256) {
-            $checksum = Invoke-WebRequest -Uri "$url.sha256" -UseBasicParsing -TimeoutSec 30
-            $Sha256 = ([Text.Encoding]::ASCII.GetString($checksum.RawContentStream.ToArray()) -split '\s+')[0]
+$source = Split-Path -Parent $PSScriptRoot
+$codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
+$homes = @{ codex = $codex; dsh = (Join-Path $env:USERPROFILE '.dsh') }
+$targets = @()
+foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
+    if (!$homes.ContainsKey($agent)) { throw "Expected codex or dsh, got $agent" }
+    $dest = Join-Path $homes[$agent] 'skills\jiudown'
+    if (Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue) {
+        $current = Join-Path $dest 'scripts\runtime.json'
+        if (!(Test-Path -LiteralPath $current) -or
+            [IO.File]::ReadAllText($current) -ne [IO.File]::ReadAllText("$source\scripts\runtime.json")) {
+            throw "Existing skill left intact. Move it aside before upgrading: $dest"
         }
-        $zip = $download
-        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 600
-    }
-    if (-not $Sha256 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $Sha256) {
-        throw 'Bundle SHA256 mismatch'
-    }
-    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $stage)
-    $required = @('SKILL.md', 'scripts\jiudown.ps1', 'jiudown-skill.exe', 'bin\jiudown-scrape.exe')
-    if (-not $Lite) {
-        $required += @('bin\yt-dlp.exe', 'bin\ffmpeg.exe', 'bin\ffprobe.exe', 'bin\jiudown-bt.exe')
-    }
-    foreach ($file in $required) {
-        if (-not [IO.File]::Exists((Join-Path $stage $file))) { throw "Bundle is missing $file" }
-    }
-    [IO.Directory]::Move($stage, $dest)
-    Write-Host "Installed dsh skill: $dest"
-} finally {
-    if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
-    if ([IO.File]::Exists($download)) { [IO.File]::Delete($download) }
+        Write-Host "Already installed: $dest"
+    } else { $targets += $dest }
 }
+$manager = Join-Path $source 'scripts\runtime.ps1'
+$cli = & $manager core
+if ($Full) {
+    foreach ($group in 'scrape','bt','media','project') { & $manager $group }
+}
+foreach ($dest in $targets) {
+    $parent = Split-Path -Parent $dest
+    $stage = Join-Path $parent ('.jiudown-' + [guid]::NewGuid().ToString('N'))
+    [IO.Directory]::CreateDirectory($stage) | Out-Null
+    try {
+        foreach ($name in 'SKILL.md','LICENSES.md','README.md','references','scripts') {
+            Copy-Item -LiteralPath (Join-Path $source $name) -Destination $stage -Recurse
+        }
+        $worker = Join-Path $stage 'tools\scrape-worker'
+        [IO.Directory]::CreateDirectory($worker) | Out-Null
+        foreach ($name in 'static_cli.py','resource_types.py') {
+            Copy-Item -LiteralPath (Join-Path $source "tools\scrape-worker\$name") -Destination $worker
+        }
+        [IO.Directory]::Move($stage, $dest)
+        Write-Host "Installed: $dest"
+    } finally {
+        if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
+    }
+}
+Write-Host "Shared native core: $cli"

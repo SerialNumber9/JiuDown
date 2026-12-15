@@ -4,6 +4,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$ROOT/../.." 2>/dev/null && pwd || true)"
 if [[ -n "${JIUDOWN_SKILL_CLI:-}" ]]; then
   exec "$JIUDOWN_SKILL_CLI" "$@"
+elif [[ "${OS:-}" == Windows_NT ]] && command -v powershell.exe >/dev/null 2>&1; then
+  exec powershell.exe -NoProfile -File "$ROOT/scripts/jiudown.ps1" "$@"
 elif [[ -n "$REPO_ROOT" && -x "$REPO_ROOT/target/release/jiudown-cli" ]]; then
   exec "$REPO_ROOT/target/release/jiudown-cli" "$@"
 elif [[ -x "$ROOT/jiudown-cli" ]]; then

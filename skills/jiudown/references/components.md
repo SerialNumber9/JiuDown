@@ -1,11 +1,11 @@
 # Bundled components and licenses
 
-Optional Windows native mode expects the following local files in `bin/`. Git excludes these binaries. Static mode needs none of them.
+Windows native mode installs these files under the shared cache. See [the manifest](../scripts/runtime.json) for versions, download URLs and SHA-256 digests.
 
 | File | Purpose | Upstream |
 |---|---|---|
 | `yt-dlp.exe` | Media metadata and downloads | yt-dlp |
-| `ffmpeg.exe`, `ffprobe.exe`, `av*.dll`, `sw*.dll` | Media probing, merging, transcoding | FFmpeg full Windows shared build (GPL) |
+| `ffmpeg.exe`, `ffprobe.exe` | Media probing, merging, transcoding | Gyan FFmpeg essentials build |
 | `jiudown-scrape.exe` | Static and dynamic page resource scraping | Scrapling 0.5.1 |
 | `jiudown-bt.exe` | BitTorrent metadata and file download | anacrolix/torrent 1.62.0 |
 
@@ -16,7 +16,7 @@ License and notice files:
 - `bin/anacrolix-torrent-LICENSE.txt`
 - `bin/anacrolix-torrent-SOURCE.txt`
 
-FFmpeg and yt-dlp are installed as bundled binaries. Keep their respective upstream license/source notices when redistributing this skill. Only download content you are authorized to save.
+FFmpeg and yt-dlp download directly from pinned upstream releases. Keep their respective upstream license/source notices when redistributing this skill. Only download content you are authorized to save.
 
 ## Optional rebuild from source
 

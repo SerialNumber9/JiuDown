@@ -6,9 +6,9 @@ description: >-
   Prefer `read` for page understanding, `fetch` when page content must be saved locally, and `download` only for a specific selected resource. Both read and fetch use static HTTP by default; use `--dynamic` only with explicit user permission.
 license: LICENSES.md
 compatibility: >-
-  Python 3.9+ standard library for static mode. Advanced features require native workers.
+  Windows x64 with PowerShell 5.1 for automatic native components. Python 3.9+ for static fallback.
 metadata:
-  version: 0.2.0
+  version: 0.2.1
   portability: agent-agnostic
 ---
 
@@ -18,14 +18,21 @@ This skill lets an agent read a web page, save page content locally, and obtain 
 
 Use `read` for page understanding, `fetch` when the page itself must be saved locally, and `download` as an optional follow-up for a selected resource.
 
-## Codex quick start
+## Codex and dsh quick start
 
-Install only the GitHub path `skills/jiudown` with skill-installer. No build, pip,
-release lookup, or additional registration is needed for static mode.
-Use the installed skill directory as the working directory. For CLI below use
-`powershell -NoProfile -File scripts/jiudown.ps1` on Windows or
-`bash scripts/jiudown.sh` on Unix. Run `CLI doctor` once. Check both
-`ok` and `data.ok`. An explicit JIUDOWN_SKILL_CLI overrides discovery.
+Install the GitHub path `skills/jiudown` in this agent's skills directory.
+From that directory use `powershell -NoProfile -File scripts/jiudown.ps1`
+as CLI on Windows x64 or `bash scripts/jiudown.sh` on Unix. Run `CLI doctor`
+once. Prefer the wrapper over calling an executable directly. No local build,
+manual component discovery or second registration is needed.
+
+On Windows, `native-lazy` with `data.ok=true` means the shared core is ready.
+Missing components are fetched and verified on first use. Do not prefetch
+unless requested. `CLI install-runtime --yes` prepares all components
+for later use. Check `data.fully_installed` afterwards. `CLI project help`
+lists the main project CLI commands. Use `CLI pixiv PID_OR_URL` for discovery
+and `CLI get URL --out DIRECTORY` only after the user confirms the download.
+Respect the same copyright, selection and dynamic rendering rules below.
 
 When `data.runtime` is `python-static`, use only static read, fetch (HTML up to
 8 MiB) and single HTTP(S) downloads. After the confirmation below, use
@@ -82,10 +89,8 @@ CLI magnet-search "ABC-123"
 
 ## Supported AI Agents & Install Paths
 
-For dsh on Windows x64, the optional release installer targets only
-`~/.dsh/skills/jiudown`. In a Lite bundle, native doctor reports four missing
-media/BT tools. Only use read/fetch when those are the only missing tools.
-Codex source installs do not require a release bundle.
+From a checkout, `tools/install-skill-fast.ps1 -Agents codex,dsh` registers
+both Windows agents. Skip this step when the agent already installed this directory.
 
 **From source:** run `tools/install-skill.ps1` (Windows) or `tools/install-skill.sh` (Linux/macOS) to register this skill for all or selected agents (`--agents all|antigravity,claude,codex,dsh,cursor,gemini`):
 
@@ -95,7 +100,7 @@ Codex source installs do not require a release bundle.
 | **Antigravity** | `~/.gemini/antigravity/skills/jiudown` | Native skill auto-discovery; invoke `jiudown-cli` via shell tool |
 | **Claude Code** | `~/.claude/skills/jiudown` | Native skill discovery; parse JSON stdout directly |
 | **Codex** | `~/.codex/skills/jiudown` | Native skill discovery; ideal for headless shell workflows |
-| **dsh** | `~/.dsh/skills/jiudown` | Direct shell/pipe friendly JSON output (`jiudown-cli ... \| jq`) |
+| **dsh** | `~/.dsh/skills/jiudown` | Same wrapper and JSON output as Codex |
 | **Cursor** | `~/.cursor/skills/jiudown` | Workspace/global skill discovery |
 | **Gemini CLI** | `~/.gemini/skills/jiudown` | Native Gemini CLI skill discovery |
 

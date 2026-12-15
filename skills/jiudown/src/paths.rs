@@ -31,6 +31,9 @@ pub fn logs() -> PathBuf {
     root().join("logs")
 }
 pub fn bin() -> PathBuf {
+    if crate::runtime::managed() {
+        return exe_dir().join("bin");
+    }
     root().join("bin")
 }
 pub fn components() -> PathBuf {

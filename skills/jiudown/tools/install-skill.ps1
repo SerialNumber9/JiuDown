@@ -38,6 +38,12 @@ foreach ($entry in $Agents) {
     }
 }
 
+# Explicit Codex/dsh installs share the release runtime and never replace a shared link.
+if ($selected.Count -and !($selected | Where-Object { $_ -notin 'codex','dsh' })) {
+    & (Join-Path $repo 'tools/install-skill-fast.ps1') -Agents $selected
+    return
+}
+
 function Set-SkillJunction([string] $linkPath, [string] $targetPath) {
     if (Test-Path -LiteralPath $linkPath) {
         $item = Get-Item -LiteralPath $linkPath -Force

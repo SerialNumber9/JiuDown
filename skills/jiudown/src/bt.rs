@@ -33,6 +33,7 @@ struct WorkerUpdate {
 }
 
 fn worker(request: serde_json::Value, mut update: impl FnMut(WorkerUpdate)) -> Result<(), String> {
+    crate::runtime::ensure("bt")?;
     let mut child = worker_command(&worker_path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

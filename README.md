@@ -16,33 +16,30 @@
 
 For agents installing JiuDown from GitHub, default to the [skill](skills/jiudown/SKILL.md) unless the user requests the desktop app.
 
-### Quick install for Codex
+### Quick install for Codex and dsh (Windows x64)
 
-Send this request to Codex. Only the Python 3.9+ standard library is required.
+Ask either agent:
 
-> Use skill-installer to install https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown and run the doctor command in SKILL.md in the installed directory. Skip builds and additional downloads.
+> Install https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown in this agent's skills directory. Run `powershell -NoProfile -File scripts/jiudown.ps1 doctor` there. Skip local builds.
 
-- Windows `powershell -NoProfile -File scripts/jiudown.ps1 doctor`
-- Linux / macOS `bash scripts/jiudown.sh doctor`
-
-Static mode reads pages, saves HTML and downloads direct links. Dynamic rendering, media processing and BT require native components. Skip the link scripts if already installed through Codex.
-
-### Native dsh install (Windows x64)
-
-When a release includes a skill ZIP and its matching `.sha256`, run this from the repository root. Use `-Version` for a release tag or `-BundlePath` for a local ZIP. Add `-Lite` for the scraper variant. Move any existing dsh installation aside before upgrading.
+From a checkout, install both agents with one command:
 
 ```powershell
-powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents dsh
+powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1
 ```
+
+Append `-Agents codex` or `-Agents dsh` for a single agent. Both share a ~2.5 MB core. Scraping, BT, media tools and the project CLI download on demand with pinned SHA-256 checks. Use `-Full` to prefetch all components (~270 MB total).
+
+`doctor` reports `native-lazy` when the core is ready and `fully_installed` when all components are present. Linux and macOS use an existing local CLI or Python 3.9+ static mode. [Installation and offline use](skills/jiudown/README.md)
 
 ### Other agents or local development
 
 > ```powershell
-> # Windows (install for all supported agents, or specify -Agents antigravity,claude,codex,dsh)
+> # Windows (install for all supported agents, or specify -Agents antigravity,claude,cursor)
 > powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
 > ```
 > ```bash
-> # Linux / macOS (install for all supported agents, or specify --agents antigravity,claude,codex,dsh)
+> # Linux / macOS (install for all supported agents, or specify --agents antigravity,claude,cursor)
 > bash skills/jiudown/tools/install-skill.sh
 > ```
 > Prebuilt **Windows & Linux** binaries are distributed in [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases).

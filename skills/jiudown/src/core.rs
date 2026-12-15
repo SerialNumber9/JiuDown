@@ -125,6 +125,10 @@ impl Core {
             ));
             return;
         }
+        if let Err(error) = crate::runtime::ensure("media") {
+            let _ = self.tx.send(Event::Resolved(link.id.clone(), Err(error)));
+            return;
+        }
         if !self.core_available() {
             let _ = self.tx.send(Event::Resolved(
                 link.id.clone(),
@@ -202,7 +206,8 @@ impl Core {
             } else if link.gallery() {
                 download_note(&id, &config, &link, &tx)
             } else {
-                download(&id, &exe, &ffmpeg, &config, &link, &tx)
+                crate::runtime::ensure("media")
+                    .and_then(|_| download(&id, &exe, &ffmpeg, &config, &link, &tx))
             };
             let patch = match result {
                 Ok(output) => TaskPatch {

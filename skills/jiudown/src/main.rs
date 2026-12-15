@@ -3,6 +3,7 @@ mod core;
 mod magnet_search;
 mod model;
 mod paths;
+mod runtime;
 mod scrape;
 mod session;
 mod x_profile;
@@ -187,7 +188,15 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             if !has_flag(rest, "--yes") {
                 Err("install-runtime requires --yes".to_owned())
             } else {
-                Err("install-runtime is not supported in this bundled skill; all components are included in bin/".to_owned())
+                for component in ["scrape", "bt", "media", "project"] {
+                    runtime::ensure(component)?;
+                }
+                let report = session::doctor();
+                if report["missing"].as_array().is_some_and(Vec::is_empty) {
+                    Ok(report)
+                } else {
+                    Err(format!("missing components: {}", report["missing"]))
+                }
             }
         }
         other => Err(format!("unknown command: {other}")),
@@ -197,7 +206,7 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = args.first().cloned().unwrap_or_else(|| "help".to_owned());
-    let rest = &args[1..];
+    let rest = args.get(1..).unwrap_or_default();
     match run(&command, rest) {
         Ok(data) => output(envelope(true, &command, data, None)),
         Err(error) => output(envelope(false, &command, Value::Null, Some(error))),

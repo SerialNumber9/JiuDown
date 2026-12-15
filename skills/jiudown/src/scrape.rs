@@ -15,6 +15,7 @@ use crate::{
 };
 
 pub fn probe(url: &str, config: &Config) -> Result<PageManifest, String> {
+    crate::runtime::ensure("scrape")?;
     let executable = paths::bin().join("jiudown-scrape.exe");
     let mut child = worker_command(&executable)
         .stdin(Stdio::piped())
