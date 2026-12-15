@@ -232,7 +232,7 @@ fn write_protected_cookies(netscape_text: &str) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         let mut file = std::fs::OpenOptions::new()
             .create(true)
             .write(true)
@@ -240,6 +240,8 @@ fn write_protected_cookies(netscape_text: &str) -> Result<(), String> {
             .mode(0o600)
             .open(&path)
             .map_err(|e| e.to_string())?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| format!("设置凭据文件 0600 权限失败：{e}"))?;
         file.write_all(netscape_text.as_bytes())
             .map_err(|e| e.to_string())?;
         Ok(())
