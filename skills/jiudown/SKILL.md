@@ -100,7 +100,7 @@ Use a list or `all` only when the user explicitly requests those targets.
 
 | Agent | Skill Discovery Path | Notes |
 | :--- | :--- | :--- |
-| **Antigravity** | `~/.gemini/config/skills/jiudown` | Native Global Discovery (Plugins → Skills & Rules) |
+| **Antigravity** | `~/.agents/skills/jiudown` | Native Global Discovery (Plugins → Skills & Rules) |
 | **Claude Code** | `~/.claude/skills/jiudown` | Native skill discovery; parse JSON stdout directly |
 | **Codex** | `~/.codex/skills/jiudown` | Native skill discovery; ideal for headless shell workflows |
 | **dsh** | `~/.dsh/skills/jiudown` | Same wrapper and JSON output as Codex |

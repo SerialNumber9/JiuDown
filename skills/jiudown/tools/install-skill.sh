@@ -71,7 +71,7 @@ destinations=()
 for agent in "${SELECTED[@]}"; do
   case "$agent" in
     antigravity)
-      dest="${HOME}/.gemini/config/skills/${NAME}"
+      dest="${HOME}/.agents/skills/${NAME}"
       ;;
     claude)
       dest="${HOME}/.claude/skills/${NAME}"
