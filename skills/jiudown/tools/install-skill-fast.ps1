@@ -12,14 +12,20 @@ if ($Agents.Count -eq 1 -and $Agents[0] -eq 'auto') {
 }
 if (!$Agents.Count) { throw 'Missing agent target' }
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
-$homes = @{ codex = $codex; dsh = (Join-Path $env:USERPROFILE '.dsh') }
+$homes = @{
+    codex = $codex
+    dsh = Join-Path $env:USERPROFILE '.dsh'
+    antigravity = Join-Path $env:USERPROFILE '.gemini/config'
+}
 $targets = @()
 foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
-    if (!$homes.ContainsKey($agent)) { throw "Expected codex or dsh, got $agent" }
+    if (!$homes.ContainsKey($agent)) { throw "Expected antigravity, codex or dsh, got $agent" }
     $dest = Join-Path $homes[$agent] 'skills\jiudown'
     if (Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue) {
         $current = Join-Path $dest 'scripts\runtime.json'
-        if (!(Test-Path -LiteralPath $current) -or
+        if ((Get-Item -LiteralPath $dest -Force).LinkType -or
+            !(Test-Path -LiteralPath (Join-Path $dest 'SKILL.md') -PathType Leaf) -or
+            !(Test-Path -LiteralPath $current) -or
             [IO.File]::ReadAllText($current) -ne [IO.File]::ReadAllText("$source\scripts\runtime.json")) {
             throw "Existing skill left intact. Move it aside before upgrading: $dest"
         }
@@ -27,7 +33,9 @@ foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
     } else { $targets += $dest }
 }
 $manager = Join-Path $source 'scripts\runtime.ps1'
-$cli = & $manager core
+# Register Antigravity even offline. Its wrapper fetches the core on first use.
+$cli = $null
+if ($Full -or ($Agents -join ',') -ne 'antigravity') { $cli = & $manager core }
 if ($Full) {
     foreach ($group in 'scrape','bt','media','project') { & $manager $group }
 }
@@ -50,4 +58,4 @@ foreach ($dest in $targets) {
         if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
     }
 }
-Write-Host "Shared native core: $cli"
+if ($cli) { Write-Host "Shared native core: $cli" }

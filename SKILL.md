@@ -12,6 +12,12 @@ If the caller is unknown, ask which agent to install for.
 
 ## Choose one route
 
+- For Antigravity App or CLI, copy the skill to the native global directory
+  `~/.gemini/config/skills/jiudown/` as real files. From a checkout run
+  `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
+  or `bash skills/jiudown/tools/install-skill.sh --agents antigravity`.
+  Check **Plugins → Installed → Skills & Rules** for `/jiudown`.
+  Reload the Antigravity window if the list is stale (Ctrl+R on Windows).
 - From GitHub, use the agent's private skill installer with
   [the exact skill path](https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown).
   Skip the checkout commands after installation.

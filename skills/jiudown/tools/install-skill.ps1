@@ -18,7 +18,7 @@ if ($Agents.Count -eq 1 -and $Agents[0] -eq 'auto') {
 }
 
 $agentHomes = [ordered]@{
-    'antigravity' = Join-Path $env:USERPROFILE ".gemini\antigravity"
+    'antigravity' = Join-Path $env:USERPROFILE ".gemini\config"
     'claude'      = Join-Path $env:USERPROFILE ".claude"
     'codex'       = Join-Path $env:USERPROFILE ".codex"
     'dsh'         = Join-Path $env:USERPROFILE ".dsh"
@@ -48,6 +48,13 @@ foreach ($entry in $Agents) {
 
 if (!$selected.Count) { throw 'Missing agent target' }
 
+# Keep Antigravity in its native configuration root, outside cross-agent discovery.
+if ($selected -contains 'antigravity') {
+    & (Join-Path $repo 'tools/install-skill-fast.ps1') -Agents antigravity
+    $selected = @($selected | Where-Object { $_ -ne 'antigravity' })
+    if (!$selected.Count) { return }
+}
+
 # Explicit Codex/dsh installs share the release runtime and never replace a shared link.
 if ($selected.Count -and !($selected | Where-Object { $_ -notin 'codex','dsh' })) {
     & (Join-Path $repo 'tools/install-skill-fast.ps1') -Agents $selected
@@ -69,34 +76,8 @@ function Set-SkillJunction([string] $linkPath, [string] $targetPath) {
     New-Item -ItemType Junction -Path $linkPath -Target $targetPath | Out-Null
 }
 
-function Copy-SkillDirectory([string] $destPath, [string] $sourcePath) {
-    if (Test-Path -LiteralPath $destPath) {
-        $item = Get-Item -LiteralPath $destPath -Force
-        if ($item.LinkType -eq 'Junction' -or $item.LinkType -eq 'SymbolicLink') {
-            [System.IO.Directory]::Delete($destPath, $false)
-        } elseif ($Force) {
-            Remove-Item -LiteralPath $destPath -Recurse -Force
-        } else {
-            throw "$destPath already exists; pass -Force to replace it"
-        }
-    }
-    New-Item -ItemType Directory -Force -Path $destPath | Out-Null
-    foreach ($entry in @('SKILL.md', 'LICENSES.md', 'README.md', 'references', 'scripts', 'tools')) {
-        $src = Join-Path $sourcePath $entry
-        if (Test-Path -LiteralPath $src) {
-            Copy-Item -Recurse -Force -Path $src -Destination $destPath
-        }
-    }
-}
-
 foreach ($agent in $selected) {
     $dest = $agentTargets[$agent]
-    if ($agent -eq 'antigravity') {
-        # Antigravity's Windows skill scanner skips NTFS junctions; install as a real directory.
-        Copy-SkillDirectory $dest $repo
-        Write-Host "[$agent] $dest (copied from $repo)"
-    } else {
-        Set-SkillJunction $dest $repo
-        Write-Host "[$agent] $dest -> $repo"
-    }
+    Set-SkillJunction $dest $repo
+    Write-Host "[$agent] $dest -> $repo"
 }

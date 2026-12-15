@@ -34,6 +34,13 @@ Without a target, the script requires one unambiguous session marker. Use `-Agen
 
 `doctor` reports `native-lazy` when the core is ready and `fully_installed` when all components are present. Linux and macOS use an existing local CLI or Python 3.9+ static mode. [Installation and offline use](skills/jiudown/README.md)
 
+### Antigravity native registration
+
+Run the appropriate command below from the repository root. Registration copies real files to [Antigravity's global skill directory](https://antigravity.google/docs/skills/) at `~/.gemini/config/skills/jiudown/` for the App and CLI. Registration works offline. Check **Plugins → Installed → Skills & Rules** for `/jiudown`. If the list was already open, reload the window (Ctrl+R on Windows) and expand the list again.
+
+- Windows `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
+- Linux / macOS `bash skills/jiudown/tools/install-skill.sh --agents antigravity`
+
 ### Other agents or local development
 
 > ```powershell

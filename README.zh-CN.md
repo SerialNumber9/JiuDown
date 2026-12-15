@@ -34,6 +34,13 @@ powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents 
 
 `doctor` 返回 `native-lazy` 表示核心已就绪，`fully_installed` 表示所有组件均已落盘。Linux 和 macOS 继续使用已有本地 CLI 或 Python 3.9+ 静态模式。[安装和离线说明](skills/jiudown/README.md)
 
+### Antigravity 原生注册
+
+在仓库根目录运行下方命令。安装器将实体文件复制到 [Antigravity 官方全局目录](https://antigravity.google/docs/skills/) `~/.gemini/config/skills/jiudown/`，仅供 Antigravity App 和 CLI 使用。注册无需联网。打开 **Plugins → Installed → Skills & Rules** 查找 `/jiudown`。若列表已打开，在 Windows 上按 `Ctrl+R` 刷新窗口后重新展开列表。
+
+- Windows `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
+- Linux / macOS `bash skills/jiudown/tools/install-skill.sh --agents antigravity`
+
 ### 其他 Agent 或本地开发
 
 > ```powershell

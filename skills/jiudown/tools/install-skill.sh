@@ -71,7 +71,7 @@ destinations=()
 for agent in "${SELECTED[@]}"; do
   case "$agent" in
     antigravity)
-      dest="${HOME}/.gemini/antigravity/skills/${NAME}"
+      dest="${HOME}/.gemini/config/skills/${NAME}"
       ;;
     claude)
       dest="${HOME}/.claude/skills/${NAME}"
@@ -99,6 +99,25 @@ for agent in "${SELECTED[@]}"; do
   destinations+=("$dest")
 done
 for dest in "${destinations[@]}"; do
+  if [[ "$dest" == "$HOME/.gemini/config/skills/$NAME" ]]; then
+    if [[ -L "$dest" || -e "$dest" ]]; then
+      if [[ ! -L "$dest" && -f "$dest/SKILL.md" ]] && cmp -s "$REPO/SKILL.md" "$dest/SKILL.md" && cmp -s "$REPO/scripts/runtime.json" "$dest/scripts/runtime.json"; then
+        echo "Already installed: $dest"
+        continue
+      fi
+      echo "Existing skill left intact. Move it aside before upgrading: $dest" >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname "$dest")"
+    stage="$(mktemp -d "$(dirname "$dest")/.jiudown-XXXXXXXX")"
+    mkdir -p "$stage/tools/scrape-worker"
+    cp -R "$REPO"/{LICENSES.md,README.md,references,scripts} "$stage/"
+    cp "$REPO"/tools/scrape-worker/{static_cli.py,resource_types.py} "$stage/tools/scrape-worker/"
+    cp "$REPO/SKILL.md" "$stage/"
+    mv "$stage" "$dest"
+    echo "Installed: $dest"
+    continue
+  fi
   link_skill "$dest" "$REPO"
   echo "$dest -> $REPO"
 done

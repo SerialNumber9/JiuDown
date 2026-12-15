@@ -21,7 +21,7 @@ class InstallScope(unittest.TestCase):
                 (repo / name).mkdir(exist_ok=True)
             for name in ("SKILL.md", "LICENSES.md", "README.md", "scripts/runtime.json"):
                 (repo / name).touch()
-            (repo / "scripts/runtime.ps1").write_text("throw 'unexpected download'" if not expected else "'mock'")
+            (repo / "scripts/runtime.ps1").write_text("throw 'unexpected download'" if not expected or expected == ["antigravity"] else "'mock'")
             for name in (".codex", ".dsh", ".claude", ".gemini", ".cursor", ".agents"):
                 (home / name).mkdir()
             env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
@@ -36,6 +36,16 @@ class InstallScope(unittest.TestCase):
             result = subprocess.run(cmd, env=env, cwd=home, capture_output=True, timeout=20)
             self.assertEqual(result.returncode == 0, bool(expected), result.stderr)
             found = {path.parent.parent.name for path in home.glob(".*/skills/jiudown")}
+            native = home / ".gemini/config/skills/jiudown"
+            self.assertEqual(native.exists(), "antigravity" in expected)
+            self.assertFalse((home / ".gemini/antigravity/skills/jiudown").exists())
+            if native.exists():
+                self.assertEqual(native.resolve(), native.absolute())
+                self.assertTrue((native / "SKILL.md").is_file())
+                self.assertTrue((native / "scripts/runtime.json").is_file())
+                self.assertTrue((native / "tools/scrape-worker/static_cli.py").is_file())
+                subprocess.run(cmd, env=env, cwd=home, capture_output=True, timeout=20, check=True)
+                found.add(".antigravity")
             self.assertEqual(found, {"." + agent for agent in expected})
             self.assertFalse((home / ".agents/skills").exists())
 
@@ -43,6 +53,8 @@ class InstallScope(unittest.TestCase):
         for markers, expected, explicit in (
             (["CODEX_THREAD_ID"], ["codex"], None),
             (["DSH_SESSION_ID"], ["dsh"], None),
+            (["ANTIGRAVITY_SESSION_ID"], ["antigravity"], None),
+            (["CODEX_THREAD_ID"], ["antigravity"], "antigravity"),
             ([], [], None),
             (["DSH_SESSION_ID", "CODEX_THREAD_ID"], [], None),
             (["CODEX_THREAD_ID"], ["dsh"], "dsh"),
