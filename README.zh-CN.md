@@ -2,7 +2,7 @@
 
 # JiuDown
 
-**面向 AI Agent 的原生 CLI 下载器与 Skill（附可选 Windows / Linux 桌面 GUI），基于 Rust 构建**
+**面向 AI Agent 的下载插件。读取网页、列出可下载资源，按需保存到本地。**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
@@ -14,9 +14,17 @@
 
 ---
 
-当用户要求从 GitHub 安装 JiuDown 时，Agent 默认安装 [Skill](skills/jiudown/SKILL.md)。用户明确要求桌面版时再安装桌面程序。
+JiuDown 为 **Codex、Claude Code 和 DeepSeek Harness（dsh）** 提供原生插件。Antigravity 通过 Skills & Rules 加载同一份 [Skill](skills/jiudown/SKILL.md)。你也可以单独使用 Rust 命令行工具或 [Windows / Linux 桌面版](https://github.com/SerialNumber9/JiuDown/releases)。
 
-[Agent 安装入口](SKILL.md)
+> 试着对 Agent 说「列出这个网页上的视频清晰度和字幕，等我选好再下载。」
+
+## 安装到当前 Agent
+
+在你想使用的 Agent 中发送下面这句话即可。
+
+> 请按仓库根目录的 [SKILL.md](SKILL.md) 操作，将 https://github.com/SerialNumber9/JiuDown 只安装到当前 Agent，并验证 JiuDown 是否可用。
+
+手动安装时，选择下方对应的入口即可。插件已包含 Skill，无需重复安装。
 
 ### Codex 原生插件
 
@@ -46,9 +54,16 @@ claude plugin details jiudown
 dsh plugin --profile desktop add https://codeload.github.com/SerialNumber9/JiuDown/tar.gz/refs/heads/main
 ```
 
+### Antigravity 原生注册
+
+在仓库根目录运行下方命令。安装器将实体文件复制到 [Antigravity 官方全局目录](https://antigravity.google/docs/skills/) `~/.gemini/config/skills/jiudown/`，仅供 Antigravity App 和 CLI 使用。注册无需联网。打开 **Plugins → Installed → Skills & Rules** 查找 `/jiudown`。若列表已打开，在 Windows 上按 `Ctrl+R` 刷新窗口后重新展开列表。
+
+- Windows `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
+- Linux / macOS `bash skills/jiudown/tools/install-skill.sh --agents antigravity`
+
 ### Windows x64 本地安装
 
-已有仓库时，在根目录运行下方命令即可注册本地插件。dsh 用户将 `codex` 替换为 `dsh`，可加 `-DshProfile NAME`。本地链接安装后请保留仓库。仅需旧版独立技能时加 `-SkillOnly`。
+已有仓库时，在根目录运行下方命令即可注册本地插件。按需将 `codex` 替换为 `claude` 或 `dsh`。选择 dsh 时可加 `-DshProfile NAME`。本地链接安装后请保留仓库。仅需独立 Skill 时加 `-SkillOnly`。
 
 ```powershell
 powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents codex
@@ -58,24 +73,9 @@ powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents 
 
 `doctor` 返回 `native-lazy` 表示核心已就绪，`fully_installed` 表示所有组件均已落盘。Linux 和 macOS 继续使用已有本地 CLI 或 Python 3.9+ 静态模式。[安装和离线说明](skills/jiudown/README.md)
 
-### Antigravity 原生注册
+### 独立 Skill
 
-在仓库根目录运行下方命令。安装器将实体文件复制到 [Antigravity 官方全局目录](https://antigravity.google/docs/skills/) `~/.gemini/config/skills/jiudown/`，仅供 Antigravity App 和 CLI 使用。注册无需联网。打开 **Plugins → Installed → Skills & Rules** 查找 `/jiudown`。若列表已打开，在 Windows 上按 `Ctrl+R` 刷新窗口后重新展开列表。
-
-- Windows `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
-- Linux / macOS `bash skills/jiudown/tools/install-skill.sh --agents antigravity`
-
-### 其他 Agent 或本地开发
-
-> ```powershell
-> # Windows（仅指定当前 Agent，例如 -Agents claude）
-> powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
-> ```
-> ```bash
-> # Linux / macOS（仅指定当前 Agent，例如 --agents claude）
-> bash skills/jiudown/tools/install-skill.sh
-> ```
-> 面向普通用户的 **Windows / Linux 发行包** 请前往 [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases) 下载。
+其他兼容的 Agent 只需将 [skills/jiudown](skills/jiudown) 安装到自身的技能目录。根目录的 `SKILL.md` 是安装指南。Codex、Claude Code 和 dsh 也可在运行安装脚本时加上 `-SkillOnly`（PowerShell）或 `--skill-only`（Bash），跳过插件注册。
 
 ## ✨ 核心特性
 
@@ -111,7 +111,7 @@ powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents 
 
 ## ⌨️ 独立原生 CLI（`jiudown-cli`）
 
-`jiudown-cli` 是与桌面端共用同一套 Rust 核心的独立无窗口控制台程序（零 OpenGL/窗口内存开销，输出标准 JSON，适合脚本调用与 AI Agent Skill）：
+`jiudown-cli` 是与桌面端共用同一套 Rust 核心的独立无窗口控制台程序（零 OpenGL/窗口内存开销，输出标准 JSON，适合脚本调用与 AI Agent 插件）：
 
 ```bash
 # 编译独立 CLI

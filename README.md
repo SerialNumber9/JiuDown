@@ -2,7 +2,7 @@
 
 # JiuDown
 
-**Agent-native CLI downloader & Skill (with optional Windows/Linux desktop GUI), built in Rust.**
+**A download plugin for AI agents. Read web pages, preview available files and save what you choose.**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
@@ -14,9 +14,17 @@
 
 ---
 
-For agents installing JiuDown from GitHub, default to the [skill](skills/jiudown/SKILL.md) unless the user requests the desktop app.
+JiuDown provides native plugins for **Codex, Claude Code and DeepSeek Harness (dsh)**. Antigravity loads the same [Skill](skills/jiudown/SKILL.md) through its Skills & Rules list. You can also use the Rust CLI or the [Windows and Linux desktop app](https://github.com/SerialNumber9/JiuDown/releases) independently.
 
-[Agent installation guide](SKILL.md)
+> Try asking “List the video resolutions and subtitles on this page. Wait for me to choose before downloading.”
+
+## Install for your agent
+
+Send the following request to the agent you want to use.
+
+> Install https://github.com/SerialNumber9/JiuDown for this agent only. Follow [SKILL.md](SKILL.md) at the repository root and verify that JiuDown is available.
+
+For manual installation, choose one section below. Each plugin includes the Skill.
 
 ### Codex native plugin
 
@@ -46,9 +54,16 @@ Install in the target profile. Replace `desktop` for another profile. Reload the
 dsh plugin --profile desktop add https://codeload.github.com/SerialNumber9/JiuDown/tar.gz/refs/heads/main
 ```
 
+### Antigravity native registration
+
+Run the appropriate command below from the repository root. Registration copies real files to [Antigravity's global skill directory](https://antigravity.google/docs/skills/) at `~/.gemini/config/skills/jiudown/` for the App and CLI. Registration works offline. Check **Plugins → Installed → Skills & Rules** for `/jiudown`. If the list was already open, reload the window (Ctrl+R on Windows) and expand the list again.
+
+- Windows `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
+- Linux / macOS `bash skills/jiudown/tools/install-skill.sh --agents antigravity`
+
 ### Windows x64 local install
 
-From a checkout, register the local plugin with the command below. For dsh replace `codex` with `dsh`, optionally pass `-DshProfile NAME`, and keep the linked checkout. Use `-SkillOnly` only for a standalone installation.
+From a checkout, register the local plugin with the command below. Replace `codex` with `claude` or `dsh` as needed. For dsh, use `-DshProfile NAME` to select a profile. Keep the checkout for linked installs. Use `-SkillOnly` only for a standalone installation.
 
 ```powershell
 powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents codex
@@ -58,24 +73,9 @@ Without a target, the script requires one unambiguous session marker. Use `-Agen
 
 `doctor` reports `native-lazy` when the core is ready and `fully_installed` when all components are present. Linux and macOS use an existing local CLI or Python 3.9+ static mode. [Installation and offline use](skills/jiudown/README.md)
 
-### Antigravity native registration
+### Standalone Skill
 
-Run the appropriate command below from the repository root. Registration copies real files to [Antigravity's global skill directory](https://antigravity.google/docs/skills/) at `~/.gemini/config/skills/jiudown/` for the App and CLI. Registration works offline. Check **Plugins → Installed → Skills & Rules** for `/jiudown`. If the list was already open, reload the window (Ctrl+R on Windows) and expand the list again.
-
-- Windows `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
-- Linux / macOS `bash skills/jiudown/tools/install-skill.sh --agents antigravity`
-
-### Other agents or local development
-
-> ```powershell
-> # Windows (specify only the calling agent, e.g. -Agents claude)
-> powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
-> ```
-> ```bash
-> # Linux / macOS (specify only the calling agent, e.g. --agents claude)
-> bash skills/jiudown/tools/install-skill.sh
-> ```
-> Prebuilt **Windows & Linux** binaries are distributed in [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases).
+For other compatible agents, install only [skills/jiudown](skills/jiudown) in the requesting agent’s private skills directory. The root `SKILL.md` is the installation guide. For Codex, Claude Code or dsh, use `-SkillOnly` (PowerShell) or `--skill-only` (Bash) to skip plugin registration.
 
 ## ✨ Key Features
 
