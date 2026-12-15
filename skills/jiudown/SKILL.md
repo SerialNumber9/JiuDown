@@ -3,7 +3,7 @@ name: jiudown
 description: Read web pages, find media and files, preview covers, or download selected resources with JiuDown.
 license: LICENSES.md
 metadata:
-  version: 0.2.7
+  version: 0.1.2
 ---
 
 # JiuDown Web Reader

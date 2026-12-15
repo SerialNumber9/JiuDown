@@ -4,7 +4,7 @@
     {
       "id": "core",
       "group": "core",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.5-win64/jiudown-core-windows-x64.zip",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2/jiudown-core-windows-x64.zip",
       "size": 1893248,
       "sha256": "0d486aa85dc575242ba06f0f3484db997510fd6fbfd7badaf6f9566d73b2ab9a",
       "files": {
@@ -15,7 +15,7 @@
     {
       "id": "project",
       "group": "project",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.5-win64/jiudown-project-windows-x64.zip",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2/jiudown-project-windows-x64.zip",
       "size": 2772611,
       "sha256": "6c6b927895dd3ba6a8ea919409ccdb4d026313075d3793cc1711ae2a664199b6",
       "files": {
