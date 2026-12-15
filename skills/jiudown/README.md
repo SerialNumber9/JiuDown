@@ -1,17 +1,13 @@
 # JiuDown Skill
 
-Agent-agnostic, no-window downloader skill.
+For Codex, install the GitHub directory `skills/jiudown` once with skill-installer.
+From the installed directory, run `powershell -NoProfile -File scripts/jiudown.ps1 doctor`
+or `bash scripts/jiudown.sh doctor`. Python 3.9+ alone supports static HTML
+read/fetch and direct HTTP(S) downloads. See [SKILL.md](SKILL.md) for limits.
 
-`SKILL.md` is the entry point for any agent that can read files and run shell commands. The bundled CLI is Windows x64; runtime binaries are in `bin/` and tracked with Git LFS.
-
-## Layout
-
-- `SKILL.md`: portable Agent Skills entry point.
-- `src/`: headless Rust CLI and download core.
-- `bin/`: bundled runtime components and license notices.
-- `tools/`: optional worker sources for rebuilding/auditing.
-- `references/`: detailed command and component documentation.
-- `scripts/`: shell wrappers for locating the CLI.
+The Git tree excludes native binaries. For Windows native mode build the CLI
+below and provide the [workers](references/components.md) in `bin/`.
+Building the Rust CLI alone does not install workers.
 
 ## Build locally
 

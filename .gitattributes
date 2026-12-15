@@ -4,3 +4,4 @@
 Cargo.toml text eol=lf
 Cargo.lock text eol=lf
 *.rs text eol=lf
+*.sh text eol=lf

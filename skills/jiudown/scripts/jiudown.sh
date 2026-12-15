@@ -18,6 +18,10 @@ elif [[ -x "$ROOT/jiudown-skill" ]]; then
   exec "$ROOT/jiudown-skill" "$@"
 elif [[ -x "$ROOT/jiudown-skill.exe" ]]; then
   exec "$ROOT/jiudown-skill.exe" "$@"
+elif command -v python3 >/dev/null 2>&1; then
+  exec python3 "$ROOT/tools/scrape-worker/static_cli.py" "$@"
+elif command -v python >/dev/null 2>&1; then
+  exec python "$ROOT/tools/scrape-worker/static_cli.py" "$@"
 fi
-echo '{"ok":false,"error":{"code":"runtime_missing","message":"jiudown-cli / jiudown-skill CLI not found"}}' >&2
+echo '{"ok":false,"error":{"code":"runtime_missing","message":"Install Python 3.9+ or provide JIUDOWN_SKILL_CLI"}}' >&2
 exit 127

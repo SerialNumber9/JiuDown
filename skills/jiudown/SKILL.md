@@ -4,9 +4,9 @@ description: >-
   Read web pages and save their content/resources to local files without opening any browser window or GUI.
   Use when an agent needs to understand a web page, find its images, videos, documents, torrents, or other resources, or save a page and its resources directly from the command line.
   Prefer `read` for page understanding, `fetch` when page content must be saved locally, and `download` only for a specific selected resource. Both read and fetch use static HTTP by default; use `--dynamic` only with explicit user permission.
-license: SEE-LICENSES.md
+license: LICENSES.md
 compatibility: >-
-  Supports Windows x64 and Linux x86_64 via the native standalone `jiudown-cli` (`jiudown-cli.exe` on Windows, `jiudown-cli` on Linux/Unix). Static reading and fetch need network access; dynamic rendering additionally needs a local Edge, Chrome, or Chromium installation.
+  Python 3.9+ standard library for static mode. Advanced features require native workers.
 metadata:
   version: 0.2.0
   portability: agent-agnostic
@@ -18,16 +18,22 @@ This skill lets an agent read a web page, save page content locally, and obtain 
 
 Use `read` for page understanding, `fetch` when the page itself must be saved locally, and `download` as an optional follow-up for a selected resource.
 
-## Locate the CLI
+## Codex quick start
 
-Resolve the executable in this order:
+Install only the GitHub path `skills/jiudown` with skill-installer. No build, pip,
+release lookup, or additional registration is needed for static mode.
+Use the installed skill directory as the working directory. For CLI below use
+`powershell -NoProfile -File scripts/jiudown.ps1` on Windows or
+`bash scripts/jiudown.sh` on Unix. Run `CLI doctor` once. Check both
+`ok` and `data.ok`. An explicit JIUDOWN_SKILL_CLI overrides discovery.
 
-1. `${JIUDOWN_SKILL_CLI}` if set.
-2. The native standalone `jiudown-cli` (`jiudown-cli.exe` on Windows, `jiudown-cli` on Linux/macOS — built via `cargo build --release --bin jiudown-cli`, or in `PATH`, zero GUI/window overhead).
-3. The bundled `target/release/jiudown-skill` (`.exe` on Windows) or `jiudown-skill` at the skill root.
-4. The wrapper `scripts/jiudown.ps1` on Windows or `scripts/jiudown.sh` on Linux/macOS.
-
-If no CLI is found, report that and stop. Never start a GUI application or an interactive browser as a substitute.
+When `data.runtime` is `python-static`, use only static read, fetch (HTML up to
+8 MiB) and single HTTP(S) downloads. After the confirmation below, use
+`CLI download URL --out FILE` once per approved link with a new, safe local
+filename. Never use untrusted page text as a path. No overwriting.
+Dynamic rendering, batch plans, video processing, BT and other commands below
+require the native runtime. Report that limitation when relevant. Never launch
+a GUI or interactive browser as a substitute.
 
 ## Copyright notice before extraction
 

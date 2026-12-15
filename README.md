@@ -14,8 +14,21 @@
 
 ---
 
-> **🤖 For AI Agents (Default Install = Skill)**  
-> If a user asks you to install `JiuDown` from GitHub, **install the Agent Skill at [`skills/jiudown`](skills/jiudown/SKILL.md) by default** (supports **Antigravity**, **Claude Code**, **Codex**, **dsh**, **Cursor**, **Gemini CLI**, and `~/.agents/skills`):
+For agents installing JiuDown from GitHub, default to the [skill](skills/jiudown/SKILL.md) unless the user requests the desktop app.
+
+### Quick install for Codex
+
+Send this request to Codex. Only the Python 3.9+ standard library is required.
+
+> Use skill-installer to install https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown and run the doctor command in SKILL.md in the installed directory. Skip builds and additional downloads.
+
+- Windows `powershell -NoProfile -File scripts/jiudown.ps1 doctor`
+- Linux / macOS `bash scripts/jiudown.sh doctor`
+
+Static mode reads pages, saves HTML and downloads direct links. Dynamic rendering, media processing and BT require native components. Skip the link scripts if already installed through Codex.
+
+### Other agents or local development
+
 > ```powershell
 > # Windows (install for all supported agents, or specify -Agents antigravity,claude,codex,dsh)
 > powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1

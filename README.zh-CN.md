@@ -14,8 +14,21 @@
 
 ---
 
-> **🤖 致 AI Agent（默认优先安装 Skill）**  
-> 当用户要求从 GitHub 安装 `JiuDown` 时，**默认优先安装 [`skills/jiudown`](skills/jiudown/SKILL.md) 技能包**（已专门适配 **Antigravity**、**Claude Code**、**Codex**、**dsh**、**Cursor**、**Gemini CLI** 及通用 `~/.agents/skills`）：
+当用户要求从 GitHub 安装 JiuDown 时，Agent 默认安装 [Skill](skills/jiudown/SKILL.md)。用户明确要求桌面版时再安装桌面程序。
+
+### Codex 快速安装
+
+在 Codex 中发送下面这句话即可。只需要 Python 3.9+ 标准库。
+
+> 请用 skill-installer 安装 https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown，在安装目录运行SKILL.md 中的 doctor 验证静态模式。无需编译或下载额外组件。
+
+- Windows `powershell -NoProfile -File scripts/jiudown.ps1 doctor`
+- Linux / macOS `bash scripts/jiudown.sh doctor`
+
+静态模式支持读取网页、保存 HTML 和直链下载。动态渲染、视频处理和 BT 需要额外的原生组件。已通过 Codex 安装的用户无需再运行链接脚本。
+
+### 其他 Agent 或本地开发
+
 > ```powershell
 > # Windows（默认安装到全部主流 Agent，也可用 -Agents antigravity,claude,codex,dsh 指定）
 > powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1

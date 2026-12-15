@@ -13,5 +13,13 @@ foreach ($candidate in @(
         exit $LASTEXITCODE
     }
 }
-Write-Error 'jiudown-skill CLI not found'
+$static = Join-Path $root 'tools/scrape-worker/static_cli.py'
+foreach ($python in @('python.exe', 'py.exe', 'python3.exe')) {
+    if (Get-Command $python -CommandType Application -ErrorAction SilentlyContinue) {
+        if ($python -eq 'py.exe') { & $python -3 $static @args }
+        else { & $python $static @args }
+        exit $LASTEXITCODE
+    }
+}
+Write-Error 'Install Python 3.9+ or provide JIUDOWN_SKILL_CLI'
 exit 127

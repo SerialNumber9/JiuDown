@@ -1,6 +1,6 @@
 # Bundled components and licenses
 
-The `bin/` directory contains Windows x64 runtime components; no Python or Go toolchain is needed to use them.
+Optional Windows native mode expects the following local files in `bin/`. Git excludes these binaries. Static mode needs none of them.
 
 | File | Purpose | Upstream |
 |---|---|---|
