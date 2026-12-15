@@ -161,6 +161,7 @@ def verify(server, binaries, suite, root, samples):
     server.referer = base + "/watch"
     output = {}
     decoded = {}
+    valid_ranges = {}
     for engine, mode, format_index, problem, failure in (
         ("native", "timeline", 0, "", ""), ("ytdlp", "timeline", 0, "", ""),
         ("native", "duration", 3, "", ""), ("native", "ranges", 0, "", ""),
@@ -193,7 +194,17 @@ def verify(server, binaries, suite, root, samples):
             )
             if failure:
                 expected_ranges = {"range": 1, "precondition": 3, "etag": 3, "fragment": 4}
-                assert len(server.ranges) == expected_ranges[problem], server.ranges
+                # The first track can have several concurrent requests in flight at cancellation.
+                minimum = expected_ranges[problem]
+                assert set(server.ranges) <= valid_ranges[mode], server.ranges
+                if problem == "range":
+                    assert len({path for path, _, _ in server.ranges}) == 1, server.ranges
+                else:
+                    assert server.conditions.count(None) == 2, server.conditions
+                maximum = 4
+                assert minimum <= len(server.ranges) <= maximum, server.ranges
+                assert len(set(server.ranges)) == len(server.ranges), server.ranges
+                assert not any(destination.glob("*.mp4")), destination
                 continue
             target = Path(next(line.removeprefix("JIUDOWN_OUTPUT ") for line in stdout.splitlines()
                                if line.startswith("JIUDOWN_OUTPUT ")))
@@ -215,6 +226,8 @@ def verify(server, binaries, suite, root, samples):
             if engine == "native" and mode == "timeline":
                 assert any(method == "HEAD" and path == "/signed" for method, path in server.requests)
                 assert {path.split("-")[1] for path in fragments} == {"1", "2"}, fragments
+            if engine == "native" and format_index == 0:
+                valid_ranges[mode] = set(server.ranges)
             if mode == "ranges":
                 assert len({path for path, _, _ in server.ranges}) == 2 and len(server.ranges) >= 8
             if mode == "indexed" and engine == "native":

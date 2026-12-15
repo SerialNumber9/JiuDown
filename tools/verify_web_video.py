@@ -126,7 +126,7 @@ def cases(server, root, binary, suite, samples, sources):
             except RuntimeError as error:
                 raise RuntimeError(f"{case.name}: {error}") from error
             if case.mode != "ytdlp":
-                expected = [("GET", "bytes=0-16383"), ("GET", None)]
+                expected = [("GET", "bytes=0-16383"), ("HEAD", None), ("GET", None)]
                 if case.path == "/signed":
                     expected.insert(0, ("HEAD", None))
                 assert server.requests == expected, (case.name, server.requests)

@@ -114,11 +114,12 @@ def cases(server, binary, suite, root, samples, fast, tail):
                                if line.startswith("JIUDOWN_OUTPUT ")))
             requests = [(method, byte_range, validator) for method, _, byte_range, validator in server.requests]
             if label == "native_mp4":
-                assert requests == [("GET", "bytes=0-16383", None), ("GET", None, None)], requests
+                assert requests == [("GET", "bytes=0-16383", None), ("HEAD", None, None), ("GET", None, None)], requests
             if label == "native_generic_mp4":
-                assert requests == [("HEAD", None, None), ("GET", "bytes=0-16383", None), ("GET", None, None)], requests
+                assert requests == [("HEAD", None, None), ("GET", "bytes=0-16383", None), ("HEAD", None, None), ("GET", None, None)], requests
             if label == "native_tail_mp4":
-                request, movie, download = requests
+                request, movie, head, download = requests
+                assert head == ("HEAD", None, None), requests
                 assert request == ("GET", "bytes=0-16383", None) and download == ("GET", None, None), requests
                 assert movie[0] == "GET" and int(movie[1].split("=")[1].split("-")[0]) > 16_383 and movie[2] == '"fixture-version"', requests
             if label == "fallback_etag_changed":

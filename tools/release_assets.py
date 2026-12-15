@@ -79,6 +79,12 @@ def verify(out):
         with zipfile.ZipFile(path) as z:
             check({f: hashlib.sha256(z.read(f)).hexdigest() for f in z.namelist()} == asset["files"], name)
     check(groups == {"core", "project", "scrape", "bt"}, "Missing runtime")
+    # Keep the original project URL working for existing v0.1.3 installations.
+    legacy = "jiudown-project-windows-x64.zip"
+    if TAG == "v0.1.3" and legacy not in names and (out / legacy).exists():
+        check(sha(out / legacy) == "e75dea3e4fc12539d5b8fb3f46783e3d8f151ee929cd31bf0d8b3a818ef8e7a5",
+              "Incompatible legacy project archive")
+        names.add(legacy)
     actual = {p.name for p in out.iterdir()} - {"SHA256SUMS.txt"}
     check(actual == names, f"Unexpected or missing assets: {actual ^ names}")
     sums = "".join(f"{sha(out / name)}  {name}\n" for name in sorted(names))

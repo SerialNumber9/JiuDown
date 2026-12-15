@@ -15,11 +15,11 @@
     {
       "id": "project",
       "group": "project",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-project-windows-x64.zip",
-      "size": 3455779,
-      "sha256": "e75dea3e4fc12539d5b8fb3f46783e3d8f151ee929cd31bf0d8b3a818ef8e7a5",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-project-windows-x64-055bd63.zip",
+      "size": 3666818,
+      "sha256": "b8b759f0691cf0c0f3ccc66f7ef759e7b473c8e51c855bf9ae5493023d966b0a",
       "files": {
-        "jiudown-cli.exe": "91ecafecd65d8b2ab9567f514d756311bde5a97b0efc3d79c4cca22736b49ad4"
+        "jiudown-cli.exe": "f12ec20d440bfd2dfb51b5f4f1459f7454d5ca21bbbe9ad9e2c28bd5c4f25af8"
       }
     },
     {

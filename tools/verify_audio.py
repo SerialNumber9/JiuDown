@@ -138,7 +138,7 @@ def verify(server, binary, suite, root, samples):
             elapsed, rss, stdout = measure([suite, "--exact", "core::audio::tests::audio_fixture", "--ignored", "--nocapture"], env=env)
             if mode in {"fast", "convert", "changed"}:
                 expected = [("HEAD", None)] if route == "/signed" else []
-                assert server.requests == expected + [("GET", "bytes=0-16383"), ("GET", None)], server.requests
+                assert server.requests == expected + [("GET", "bytes=0-16383"), ("HEAD", None), ("GET", None)], server.requests
             if mode == "changed":
                 assert not list(folder.iterdir())
                 continue
