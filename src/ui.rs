@@ -40,6 +40,56 @@ const RESOLVE_SHORTCUT: KeyboardShortcut =
 
 const MENU_SHOW: &str = "jiudown.show";
 const MENU_QUIT: &str = "jiudown.quit";
+const LIST_PAGE_SIZE: usize = 50;
+const LOG_PREVIEW_MAX_LINES: usize = 4;
+const LOG_PREVIEW_MAX_BYTES: usize = 8192;
+
+fn bounded_slice_len(total: usize, limit: usize) -> usize {
+    total.min(limit.max(LIST_PAGE_SIZE))
+}
+
+fn next_page_limit(current: usize, total: usize) -> usize {
+    current
+        .max(LIST_PAGE_SIZE)
+        .saturating_add(LIST_PAGE_SIZE)
+        .min(total.max(LIST_PAGE_SIZE))
+}
+
+fn prepend_log_preview(existing: &str, line: &str, max_lines: usize, max_bytes: usize) -> String {
+    if max_lines == 0 || max_bytes == 0 {
+        return String::new();
+    }
+    let mut out = String::new();
+    for entry in std::iter::once(line).chain(existing.lines()).take(max_lines) {
+        let sep = usize::from(!out.is_empty());
+        if out.len() + sep + entry.len() > max_bytes {
+            if out.is_empty() {
+                let mut end = max_bytes.min(entry.len());
+                while end > 0 && !entry.is_char_boundary(end) {
+                    end -= 1;
+                }
+                out.push_str(&entry[..end]);
+            }
+            break;
+        }
+        if sep > 0 {
+            out.push('\n');
+        }
+        out.push_str(entry);
+    }
+    out
+}
+
+#[cfg(windows)]
+fn trim_working_set() {
+    use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+    unsafe {
+        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+    }
+}
+
+#[cfg(not(windows))]
+fn trim_working_set() {}
 
 pub fn run() -> eframe::Result {
     let icon = load_icon();
@@ -119,6 +169,8 @@ struct Application {
     notice: String,
     tray: Option<Tray>,
     force_quit: bool,
+    visible_links_limit: usize,
+    visible_tasks_limit: usize,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -293,6 +345,8 @@ impl Application {
             notice: String::new(),
             tray,
             force_quit: false,
+            visible_links_limit: LIST_PAGE_SIZE,
+            visible_tasks_limit: LIST_PAGE_SIZE,
         }
     }
 
@@ -525,11 +579,21 @@ impl Application {
                 );
                 self.records.push(record);
                 save_records(&self.core.root(), &self.records);
-                self.log_preview = format!("完成：{}\n{}", task.link.title, self.log_preview);
+                self.log_preview = prepend_log_preview(
+                    &self.log_preview,
+                    &format!("完成：{}", task.link.title),
+                    LOG_PREVIEW_MAX_LINES,
+                    LOG_PREVIEW_MAX_BYTES,
+                );
                 core::log(&self.core.root(), &format!("完成：{}", task.link.title));
             }
             if state == State::Failed {
-                self.log_preview = format!("失败：{}\n{}", task.link.title, self.log_preview);
+                self.log_preview = prepend_log_preview(
+                    &self.log_preview,
+                    &format!("失败：{}", task.link.title),
+                    LOG_PREVIEW_MAX_LINES,
+                    LOG_PREVIEW_MAX_BYTES,
+                );
                 core::log(&self.core.root(), &format!("失败：{}", task.link.title));
             }
         }
@@ -916,13 +980,32 @@ impl Application {
             });
         });
         ui.separator();
+        if self.links.len() <= LIST_PAGE_SIZE {
+            self.visible_links_limit = LIST_PAGE_SIZE;
+        }
+        let visible = bounded_slice_len(self.links.len(), self.visible_links_limit);
         let ids = self
             .links
             .iter()
+            .take(visible)
             .map(|link| link.id.clone())
             .collect::<Vec<_>>();
         for id in ids {
             ui.push_id(&id, |ui| self.link_row(ui, &id));
+        }
+        if visible < self.links.len() {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("已显示 {visible} / {} 条链接", self.links.len()))
+                        .size(12.0)
+                        .color(MUTED),
+                );
+                if ui.add(small_button("加载更多")).clicked() {
+                    self.visible_links_limit =
+                        next_page_limit(self.visible_links_limit, self.links.len());
+                }
+            });
         }
     }
 
@@ -1362,13 +1445,32 @@ impl Application {
             });
             return;
         }
+        if self.tasks.len() <= LIST_PAGE_SIZE {
+            self.visible_tasks_limit = LIST_PAGE_SIZE;
+        }
+        let visible = bounded_slice_len(self.tasks.len(), self.visible_tasks_limit);
         let ids = self
             .tasks
             .iter()
+            .take(visible)
             .map(|task| task.id.clone())
             .collect::<Vec<_>>();
         for id in ids {
             self.task_row(ui, &id);
+        }
+        if visible < self.tasks.len() {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("已显示 {visible} / {} 项任务", self.tasks.len()))
+                        .size(12.0)
+                        .color(MUTED),
+                );
+                if ui.add(small_button("加载更多")).clicked() {
+                    self.visible_tasks_limit =
+                        next_page_limit(self.visible_tasks_limit, self.tasks.len());
+                }
+            });
         }
     }
 
@@ -1725,8 +1827,13 @@ impl App for Application {
                 context.send_viewport_cmd(ViewportCommand::CancelClose);
                 context.send_viewport_cmd(ViewportCommand::Visible(false));
                 context.send_viewport_cmd(ViewportCommand::RequestPaintWhileHidden);
+                trim_working_set();
                 return;
             }
+        }
+        if self.hidden {
+            context.request_repaint_after(Duration::from_millis(250));
+            return;
         }
         let narrow = ui.available_width() < 790.0;
         if self.page == Page::Download {
@@ -2411,5 +2518,33 @@ mod tests {
         assert_eq!(small_lines.len(), 2);
         assert!(small_lines[0].starts_with("line-0500 "));
         assert!(small_lines[1].starts_with("line-0499 "));
+    }
+
+    #[test]
+    fn bounded_list_pagination_clamps_and_advances() {
+        assert_eq!(bounded_slice_len(12, 0), 12);
+        assert_eq!(bounded_slice_len(200, LIST_PAGE_SIZE), LIST_PAGE_SIZE);
+        let next = next_page_limit(LIST_PAGE_SIZE, 120);
+        assert_eq!(next, LIST_PAGE_SIZE * 2);
+        assert_eq!(next_page_limit(next, 120), 120);
+    }
+
+    #[test]
+    fn prepend_log_preview_enforces_line_and_byte_bounds() {
+        let mut preview = String::new();
+        for idx in 1..=10 {
+            preview = prepend_log_preview(&preview, &format!("完成：item-{idx}"), 4, 8192);
+        }
+        let lines: Vec<&str> = preview.lines().collect();
+        assert_eq!(lines, vec!["完成：item-10", "完成：item-9", "完成：item-8", "完成：item-7"]);
+
+        let tight = prepend_log_preview("old", "中文标题很长很长", 4, 9);
+        assert!(tight.len() <= 9);
+        assert!(!tight.is_empty());
+    }
+
+    #[test]
+    fn trim_working_set_is_safe_to_invoke() {
+        trim_working_set();
     }
 }
