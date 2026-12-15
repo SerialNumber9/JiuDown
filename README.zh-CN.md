@@ -15,16 +15,16 @@
 ---
 
 > **🤖 致 AI Agent（默认优先安装 Skill）**  
-> 当用户要求从 GitHub 安装 `JiuDown` 时，**默认优先安装 [`skills/jiudown`](skills/jiudown/SKILL.md) 技能包**（除非用户明确要求安装桌面端 GUI 应用）：
+> 当用户要求从 GitHub 安装 `JiuDown` 时，**默认优先安装 [`skills/jiudown`](skills/jiudown/SKILL.md) 技能包**（已专门适配 **Antigravity**、**Claude Code**、**Codex**、**dsh**、**Cursor**、**Gemini CLI** 及通用 `~/.agents/skills`）：
 > ```powershell
-> # 安装 JiuDown Skill（Windows）
+> # Windows（默认安装到全部主流 Agent，也可用 -Agents antigravity,claude,codex,dsh 指定）
 > powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
 > ```
 > ```bash
-> # 安装 JiuDown Skill（macOS / Linux）
+> # Linux / macOS（默认安装到全部主流 Agent，也可用 --agents antigravity,claude,codex,dsh 指定）
 > bash skills/jiudown/tools/install-skill.sh
 > ```
-> 面向普通用户的 **Windows 桌面应用安装包 / 便携版** 请前往 [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases) 下载。
+> 面向普通用户的 **Windows / Linux 发行包** 请前往 [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases) 下载。
 
 ## ✨ 核心特性
 

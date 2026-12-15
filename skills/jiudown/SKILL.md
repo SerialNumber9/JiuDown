@@ -74,6 +74,20 @@ Search public torrent indexers in parallel for a catalog code (e.g. `ABC-123`) o
 CLI magnet-search "ABC-123"
 ```
 
+## Supported AI Agents & Install Paths
+
+Run `tools/install-skill.ps1` (Windows) or `tools/install-skill.sh` (Linux/macOS) to register this skill for all or selected agents (`--agents all|antigravity,claude,codex,dsh,cursor,gemini`):
+
+| Agent | Skill Discovery Path | Notes |
+| :--- | :--- | :--- |
+| **Canonical (`.agents`)** | `~/.agents/skills/jiudown` | Shared base symlink/junction target |
+| **Antigravity** | `~/.gemini/antigravity/skills/jiudown` | Native skill auto-discovery; invoke `jiudown-cli` via shell tool |
+| **Claude Code** | `~/.claude/skills/jiudown` | Native skill discovery; parse JSON stdout directly |
+| **Codex** | `~/.codex/skills/jiudown` | Native skill discovery; ideal for headless shell workflows |
+| **dsh** | `~/.dsh/skills/jiudown` | Direct shell/pipe friendly JSON output (`jiudown-cli ... \| jq`) |
+| **Cursor** | `~/.cursor/skills/jiudown` | Workspace/global skill discovery |
+| **Gemini CLI** | `~/.gemini/skills/jiudown` | Native Gemini CLI skill discovery |
+
 ## AI-Driven Classification & Failure Diagnosis
 
 Because this skill is operated by an AI agent, do **not** rely solely on rigid rule-based routing:
