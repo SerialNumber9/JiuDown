@@ -5,7 +5,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="jiudown"
 CANONICAL="${HOME}/.agents/skills/${NAME}"
 FORCE=0
-AGENTS="all"
+AGENTS="auto"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -53,7 +53,15 @@ link_skill() {
 link_skill "$CANONICAL" "$REPO"
 echo "Canonical skill: $CANONICAL -> $REPO"
 
-if [[ "$AGENTS" == "all" ]]; then
+if [[ "$AGENTS" == "auto" ]]; then
+  SELECTED=()
+  [[ -d "${HOME}/.gemini/antigravity" ]] && SELECTED+=(antigravity)
+  [[ -d "${HOME}/.claude" ]] && SELECTED+=(claude)
+  [[ -d "${HOME}/.codex" ]] && SELECTED+=(codex)
+  [[ -d "${HOME}/.dsh" ]] && SELECTED+=(dsh)
+  [[ -d "${HOME}/.cursor" ]] && SELECTED+=(cursor)
+  [[ -d "${HOME}/.gemini" ]] && SELECTED+=(gemini)
+elif [[ "$AGENTS" == "all" ]]; then
   SELECTED=(antigravity claude codex dsh cursor gemini)
 else
   IFS=',' read -r -a SELECTED <<< "$AGENTS"

@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param(
     [string] $Repo = (Split-Path -Parent $PSScriptRoot),
-    [string[]] $Agents = @('all'),
+    [string[]] $Agents = @('auto'),
     [switch] $Force
 )
 
@@ -14,26 +14,37 @@ if (-not (Test-Path -LiteralPath (Join-Path $repo 'SKILL.md'))) {
 
 $canonical = Join-Path $env:USERPROFILE ".agents\skills\$name"
 
-$agentTargets = [ordered]@{
-    'antigravity' = Join-Path $env:USERPROFILE ".gemini\antigravity\skills\$name"
-    'claude'      = Join-Path $env:USERPROFILE ".claude\skills\$name"
-    'codex'       = Join-Path $env:USERPROFILE ".codex\skills\$name"
-    'dsh'         = Join-Path $env:USERPROFILE ".dsh\skills\$name"
-    'cursor'      = Join-Path $env:USERPROFILE ".cursor\skills\$name"
-    'gemini'      = Join-Path $env:USERPROFILE ".gemini\skills\$name"
+$agentHomes = [ordered]@{
+    'antigravity' = Join-Path $env:USERPROFILE ".gemini\antigravity"
+    'claude'      = Join-Path $env:USERPROFILE ".claude"
+    'codex'       = Join-Path $env:USERPROFILE ".codex"
+    'dsh'         = Join-Path $env:USERPROFILE ".dsh"
+    'cursor'      = Join-Path $env:USERPROFILE ".cursor"
+    'gemini'      = Join-Path $env:USERPROFILE ".gemini"
+}
+
+$agentTargets = [ordered]@{}
+foreach ($k in $agentHomes.Keys) {
+    $agentTargets[$k] = Join-Path $agentHomes[$k] "skills\$name"
 }
 
 $selected = @()
 foreach ($entry in $Agents) {
     foreach ($part in ($entry -split ',')) {
         $key = $part.Trim().ToLowerInvariant()
-        if ($key -eq 'all') {
+        if ($key -eq 'auto') {
+            foreach ($k in $agentHomes.Keys) {
+                if ((Test-Path -LiteralPath $agentHomes[$k]) -and ($selected -notcontains $k)) {
+                    $selected += $k
+                }
+            }
+        } elseif ($key -eq 'all') {
             $selected = @($agentTargets.Keys)
             break
         } elseif ($agentTargets.Contains($key)) {
             if ($selected -notcontains $key) { $selected += $key }
         } elseif ($key) {
-            throw "Unknown agent target '$key'. Supported: all, $($agentTargets.Keys -join ', ')"
+            throw "Unknown agent target '$key'. Supported: auto, all, $($agentTargets.Keys -join ', ')"
         }
     }
 }
