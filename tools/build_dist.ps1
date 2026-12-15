@@ -2,11 +2,12 @@
     [string] $Project = (Split-Path -Parent $PSScriptRoot),
     [string] $Out = (Join-Path $Project 'dist'),
     [string] $Go = '',
-    [string] $Version = '0.1.1',
+    [string] $Version = '',
     [switch] $IncludeScrapling
 )
 
 $ErrorActionPreference = 'Stop'
+if (!$Version) { $Version = (Get-Content -Raw -LiteralPath (Join-Path $Project 'package.json') | ConvertFrom-Json).version }
 $project = (Resolve-Path -LiteralPath $Project).Path
 $out = [System.IO.Path]::GetFullPath($Out)
 $temp = Join-Path $project 'TEMP\dist-build'

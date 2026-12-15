@@ -701,9 +701,16 @@ pub fn probe_json(result: &ProbeResult) -> Value {
                     }) {
                         item["selected"] = json!(false);
                         item["kind"] = json!("embed");
-                        item["warning"] = json!("Player page only. No verified media stream.");
+                        item["warning"] = json!("Only an embedded player was found. No playable stream or quality list was verified. Check access in the browser.");
                     }
                 }
+            }
+            if data["resources"].as_array().is_some_and(|items| {
+                items.iter().any(|r| r["kind"] == "embed")
+                    && !items.iter().any(|r| r["kind"] == "video" || r["kind"] == "audio")
+            }) {
+                data["media_available"] = json!(false);
+                data["warning"] = json!("No verified media stream. A poster or embedded player cannot be downloaded as a video. Check browser access or try another public source.");
             }
             data
         }
