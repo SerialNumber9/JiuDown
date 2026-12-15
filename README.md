@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="resources/app.png" alt="JiuDown" width="128" height="128" />
+
 # JiuDown
 
 **A download plugin for AI agents. Read web pages, preview available files and save what you choose.**

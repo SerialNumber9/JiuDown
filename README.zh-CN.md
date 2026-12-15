@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="resources/app.png" alt="JiuDown" width="128" height="128" />
+
 # JiuDown
 
 **面向 AI Agent 的下载插件。读取网页、列出可下载资源，按需保存到本地。**
