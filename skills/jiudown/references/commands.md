@@ -13,7 +13,8 @@ Reports runtime mode, resolved paths and missing components. In native-lazy mode
 ## Quick lookups
 
 - `CLI read URL --preview` returns only the title, preview image URL (possibly null), and copyright notice via Python 3.9+. No dynamic mode. A preview is not the original file.
-- `CLI x-profile URL` lists original images and high-bitrate MP4s with a creator folder name.
+- `CLI x-auth [--cookie-browser <firefox|edge|chrome> | --cookies <path> | --header <cookie> | --clear]` checks or caches user-authorized X cookies into `x-cookies.txt`. Public non-sensitive X content does not require cookies; full `/media` scraping or sensitive/login-gated content requires explicit user authorization by importing cookies via `x-auth`.
+- `CLI x-profile URL [--cookie-browser <browser>] [--cookies <path>]` lists public creator media via syndication when no cookies are configured, or full authenticated media when authorized cookies are present.
 - `CLI pixiv PID_OR_URL` discovers Pixiv artwork or profile resources.
 - `CLI magnet-search QUERY` ranks public results by swarm health. Recommendations do not imply consent.
 - `CLI project help` lists native project commands. Windows x64 components are installed on demand. Use `CLI install-runtime --yes` only on request.

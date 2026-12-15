@@ -31,7 +31,7 @@ fn positional(args: &[String]) -> Option<String> {
             skip_next = false;
             continue;
         }
-        if matches!(arg.as_str(), "--out" | "--proxy") {
+        if matches!(arg.as_str(), "--out" | "--proxy" | "--cookie-browser" | "--cookies" | "--header") {
             skip_next = true;
             continue;
         }
@@ -71,12 +71,22 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
     if let Some(proxy) = arg_value(rest, "--proxy") {
         config.proxy = proxy;
     }
+    if let Some(browser) = arg_value(rest, "--cookie-browser") {
+        config.cookie_browser = browser;
+    }
+    if let Some(cookies_path) = arg_value(rest, "--cookies") {
+        if command != "x-auth" {
+            unsafe {
+                env::set_var("JIUDOWN_X_COOKIES", &cookies_path);
+            }
+        }
+    }
 
     match command {
         "help" | "--help" | "-h" => Ok(json!({
             "binary": "jiudown-cli",
-            "commands": ["help", "doctor", "read", "probe", "x-profile", "pixiv", "magnet-search", "get"],
-            "flags": ["--out <dir>", "--proxy <url>", "--dynamic"],
+            "commands": ["help", "doctor", "read", "probe", "x-profile", "x-auth", "pixiv", "magnet-search", "get"],
+            "flags": ["--out <dir>", "--proxy <url>", "--cookie-browser <browser>", "--cookies <path>", "--header <cookie>", "--dynamic"],
         })),
         "doctor" => {
             let (tx, _rx) = core::events();
@@ -87,6 +97,57 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
                 "core_available": engine.core_available(),
                 "ytdlp": engine.ytdlp().to_string_lossy(),
                 "ffmpeg": engine.ffmpeg().to_string_lossy(),
+            }))
+        }
+        "x-auth" => {
+            if has_flag(rest, "--clear") {
+                let path = x_profile::saved_cookie_path();
+                let removed = path.exists() && std::fs::remove_file(&path).is_ok();
+                return Ok(json!({
+                    "cleared": removed,
+                    "path": path.to_string_lossy(),
+                }));
+            }
+            if let Some(cookies_path) = arg_value(rest, "--cookies") {
+                let text = std::fs::read_to_string(&cookies_path)
+                    .map_err(|e| format!("无法读取 Cookie 文件 {cookies_path}: {e}"))?;
+                let count = x_profile::import_x_cookies_from_text(&text)?;
+                let (has_auth, has_ct0, path) = x_profile::x_cookie_status();
+                return Ok(json!({
+                    "imported": count,
+                    "has_auth_token": has_auth,
+                    "has_ct0": has_ct0,
+                    "path": path.to_string_lossy(),
+                }));
+            }
+            if let Some(header) = arg_value(rest, "--header") {
+                let count = x_profile::import_x_cookies_from_text(&header)?;
+                let (has_auth, has_ct0, path) = x_profile::x_cookie_status();
+                return Ok(json!({
+                    "imported": count,
+                    "has_auth_token": has_auth,
+                    "has_ct0": has_ct0,
+                    "path": path.to_string_lossy(),
+                }));
+            }
+            if arg_value(rest, "--cookie-browser").is_some() {
+                let ytdlp = paths::bin().join(paths::bin_name("yt-dlp"));
+                let count = x_profile::import_x_cookies_from_browser(&ytdlp, &config)?;
+                let (has_auth, has_ct0, path) = x_profile::x_cookie_status();
+                return Ok(json!({
+                    "imported": count,
+                    "browser": config.cookie_browser,
+                    "has_auth_token": has_auth,
+                    "has_ct0": has_ct0,
+                    "path": path.to_string_lossy(),
+                }));
+            }
+            let (has_auth, has_ct0, path) = x_profile::x_cookie_status();
+            Ok(json!({
+                "has_auth_token": has_auth,
+                "has_ct0": has_ct0,
+                "path": path.to_string_lossy(),
+                "cookie_browser": config.cookie_browser,
             }))
         }
         "x-profile" => {

@@ -25,7 +25,7 @@ pub fn discover(url: &str, config: &Config, ytdlp: &Path) -> Result<PageManifest
 
     let mut collector = MediaCollector::new(&username, &profile_url);
     let mut errors: Vec<String> = Vec::new();
-    let cookies = extract_x_cookies(ytdlp, config).unwrap_or_default();
+    let cookies = load_x_cookies(ytdlp, config);
 
     if !cookies.is_empty() {
         for target in [&media_url, &profile_url] {
@@ -47,52 +47,19 @@ pub fn discover(url: &str, config: &Config, ytdlp: &Path) -> Result<PageManifest
             }
         }
     } else {
-        // Use an isolated persistent browser profile so the user never needs to close
-        // their currently running Edge/Chrome browser to scrape X profiles.
-        let profile_dir = paths::data().join("x-profile");
-        let mut need_fallback = false;
-        match crate::dynamic_page::capture_x_session_seed(&media_url, config, &profile_dir) {
-            Ok(seed) => {
-                if let Err(err) = paginate_graphql(&seed, config, &mut collector) {
-                    errors.push(err);
-                    need_fallback = true;
+        // Without user-authorized cookies, only fetch public non-sensitive content via syndication
+        // without opening an interactive login window.
+        match fetch_syndication(&username, config) {
+            Ok(html) => {
+                if let Some(json) = extract_next_data(&html) {
+                    collector.collect_json(&json);
                 }
             }
-            Err(err) => {
-                if err.contains("未完成 X 登录") {
-                    return Err(err);
-                }
-                errors.push(err);
-                need_fallback = true;
-            }
-        }
-        if need_fallback && collector.resources.len() < X_MAX_RESOURCES {
-            for target in [&media_url, &profile_url] {
-                match crate::dynamic_page::capture_x_profile_persistent(
-                    &[target],
-                    config,
-                    &profile_dir,
-                ) {
-                    Ok((graphql_bodies, dom_urls)) => {
-                        for body in graphql_bodies {
-                            if let Ok(json) = serde_json::from_str::<Value>(&body) {
-                                collector.collect_json(&json);
-                            }
-                        }
-                        for raw in dom_urls {
-                            collector.add_raw_url(&raw);
-                        }
-                    }
-                    Err(err) => errors.push(err),
-                }
-                if !collector.resources.is_empty() {
-                    break;
-                }
-            }
+            Err(err) => errors.push(err),
         }
     }
 
-    if collector.resources.is_empty() {
+    if collector.resources.is_empty() && !cookies.is_empty() {
         match fetch_syndication(&username, config) {
             Ok(html) => {
                 if let Some(json) = extract_next_data(&html) {
@@ -104,7 +71,18 @@ pub fn discover(url: &str, config: &Config, ytdlp: &Path) -> Result<PageManifest
     }
 
     if collector.resources.is_empty() {
-        let detail = if errors.is_empty() {
+        let detail = if cookies.is_empty() {
+            if errors.is_empty() {
+                format!(
+                    "未在 @{username} 的公开时间线中发现可下载的媒体。如需全量抓取或访问受限/敏感内容，请由用户主动通过 x-auth 导入 Cookie 授权。"
+                )
+            } else {
+                format!(
+                    "未能从 @{username} 的公开时间线抓取媒体（如需全量抓取或访问受限/敏感内容，请由用户主动通过 x-auth 导入 Cookie 授权）：\n{}",
+                    errors.join("\n")
+                )
+            }
+        } else if errors.is_empty() {
             "该博主主页未发现可下载的图片或视频。".to_owned()
         } else {
             format!(
@@ -148,34 +126,157 @@ fn safe_folder_name(title: &str, username: &str) -> String {
     }
 }
 
+pub fn saved_cookie_path() -> std::path::PathBuf {
+    paths::data().join("x-cookies.txt")
+}
+
+pub fn x_cookie_status() -> (bool, bool, std::path::PathBuf) {
+    let path = saved_cookie_path();
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let cookies = parse_x_cookies_text(&text);
+    let has_auth = cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty());
+    let has_ct0 = cookies.iter().any(|c| c.name == "ct0" && !c.value.is_empty());
+    (has_auth, has_ct0, path)
+}
+
+pub fn import_x_cookies_from_text(text: &str) -> Result<usize, String> {
+    let cookies = parse_x_cookies_text(text);
+    if !cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
+        return Err("未在提供的 Cookie 中找到有效的 auth_token（请导出 x.com 的 Netscape cookies.txt 或粘贴包含 auth_token 的 Cookie 头）".to_owned());
+    }
+    let path = saved_cookie_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let mut lines = vec!["# Netscape HTTP Cookie File".to_owned()];
+    for c in &cookies {
+        let domain = if c.domain.is_empty() { ".x.com" } else { c.domain.as_str() };
+        let include_sub = if domain.starts_with('.') { "TRUE" } else { "FALSE" };
+        let path_str = if c.path.is_empty() { "/" } else { c.path.as_str() };
+        let secure = if c.secure { "TRUE" } else { "FALSE" };
+        let expires = if c.expires > 0.0 { c.expires as i64 } else { 0 };
+        lines.push(format!("{domain}\t{include_sub}\t{path_str}\t{secure}\t{expires}\t{}\t{}", c.name, c.value));
+    }
+    std::fs::write(&path, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    Ok(cookies.len())
+}
+
+pub fn import_x_cookies_from_browser(ytdlp: &Path, config: &Config) -> Result<usize, String> {
+    if config.cookie_browser == "不使用" || config.cookie_browser.trim().is_empty() {
+        return Err("请指定浏览器名称（如 edge、chrome、firefox）".to_owned());
+    }
+    let cookies = extract_x_cookies(ytdlp, config)?;
+    if !cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
+        return Err(format!(
+            "未能从 {} 读取到有效的 X auth_token（Windows 上 Edge/Chrome 运行中可能锁定 Cookie 数据库；可关闭浏览器后重试，或使用 --cookies / --header 导入）",
+            config.cookie_browser
+        ));
+    }
+    let mut lines = vec!["# Netscape HTTP Cookie File".to_owned()];
+    for c in &cookies {
+        let domain = if c.domain.is_empty() { ".x.com" } else { c.domain.as_str() };
+        let include_sub = if domain.starts_with('.') { "TRUE" } else { "FALSE" };
+        let path_str = if c.path.is_empty() { "/" } else { c.path.as_str() };
+        let secure = if c.secure { "TRUE" } else { "FALSE" };
+        let expires = if c.expires > 0.0 { c.expires as i64 } else { 0 };
+        lines.push(format!("{domain}\t{include_sub}\t{path_str}\t{secure}\t{expires}\t{}\t{}", c.name, c.value));
+    }
+    let path = saved_cookie_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::write(&path, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    Ok(cookies.len())
+}
+
+fn load_x_cookies(ytdlp: &Path, config: &Config) -> Vec<BrowserCookie> {
+    // 1. Explicit env var (file path or raw cookie header)
+    if let Ok(raw) = std::env::var("JIUDOWN_X_COOKIES") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            let content = std::fs::read_to_string(trimmed).unwrap_or_else(|_| trimmed.to_owned());
+            let cookies = parse_x_cookies_text(&content);
+            if cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
+                return cookies;
+            }
+        }
+    }
+    // 2. Saved imported cookie file in data dir
+    if let Ok(content) = std::fs::read_to_string(saved_cookie_path()) {
+        let cookies = parse_x_cookies_text(&content);
+        if cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
+            return cookies;
+        }
+    }
+    // 3. Extract directly from configured local browser
+    extract_x_cookies(ytdlp, config).unwrap_or_default()
+}
+
+pub(crate) fn parse_x_cookies_text(text: &str) -> Vec<BrowserCookie> {
+    let netscape = parse_netscape_x_cookies(text);
+    if !netscape.is_empty() {
+        return netscape;
+    }
+    // Fallback: parse raw Cookie header ("auth_token=...; ct0=...") or key=value lines
+    let mut cookies = Vec::new();
+    let stripped = text
+        .trim()
+        .strip_prefix("Cookie:")
+        .or_else(|| text.trim().strip_prefix("cookie:"))
+        .unwrap_or(text.trim());
+    for part in stripped.split(|c| c == ';' || c == '\n' || c == '\r') {
+        let pair = part.trim();
+        if pair.is_empty() {
+            continue;
+        }
+        let Some((name, value)) = pair.split_once('=') else {
+            continue;
+        };
+        let name = name.trim();
+        let value = value.trim().trim_matches('"');
+        if name.is_empty() || value.is_empty() {
+            continue;
+        }
+        cookies.push(BrowserCookie {
+            name: name.to_owned(),
+            value: value.to_owned(),
+            domain: ".x.com".to_owned(),
+            path: "/".to_owned(),
+            secure: true,
+            expires: 0.0,
+        });
+    }
+    cookies
+}
+
 fn extract_x_cookies(ytdlp: &Path, config: &Config) -> Result<Vec<BrowserCookie>, String> {
     if config.cookie_browser == "不使用" {
         return Ok(Vec::new());
     }
-    if !runtime::available(ytdlp) {
-        return Err("视频解析组件缺失，无法读取浏览器登录状态，可通过顶部的「安装」补齐".to_owned());
+    if runtime::available(ytdlp) {
+        if let Ok(prepared) = runtime::prepare(ytdlp) {
+            if let Ok(temp) = tempfile::NamedTempFile::new() {
+                let cookie_path = temp.path().to_path_buf();
+                let mut cmd = process::command(&prepared);
+                cmd.args(["--ignore-config", "--no-warnings", "--skip-download", "--no-playlist"])
+                    .arg("--cookies-from-browser")
+                    .arg(&config.cookie_browser)
+                    .arg("--cookies")
+                    .arg(&cookie_path)
+                    .arg("https://x.com/robots.txt");
+                if !config.proxy.is_empty() {
+                    cmd.arg("--proxy").arg(&config.proxy);
+                }
+                let _ = process::capture(cmd, None, Duration::from_secs(15), 2 * 1024 * 1024);
+                let text = std::fs::read_to_string(&cookie_path).unwrap_or_default();
+                drop(temp);
+                let cookies = parse_netscape_x_cookies(&text);
+                if cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
+                    return Ok(cookies);
+                }
+            }
+        }
     }
-    let prepared = runtime::prepare(ytdlp)?;
-    let temp = tempfile::NamedTempFile::new().map_err(|err| err.to_string())?;
-    let cookie_path = temp.path().to_path_buf();
-    let mut cmd = process::command(&prepared);
-    cmd.args(["--ignore-config", "--no-warnings", "--skip-download", "--no-playlist"])
-        .arg("--cookies-from-browser")
-        .arg(&config.cookie_browser)
-        .arg("--cookies")
-        .arg(&cookie_path)
-        .arg("https://x.com/robots.txt");
-    if !config.proxy.is_empty() {
-        cmd.arg("--proxy").arg(&config.proxy);
-    }
-    let output = process::capture(cmd, None, Duration::from_secs(15), 2 * 1024 * 1024);
-    let text = std::fs::read_to_string(&cookie_path).unwrap_or_default();
-    drop(temp);
-    let cookies = parse_netscape_x_cookies(&text);
-    if cookies.iter().any(|c| c.name == "auth_token") {
-        return Ok(cookies);
-    }
-    let _ = output;
     Ok(Vec::new())
 }
 
