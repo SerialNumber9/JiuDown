@@ -1,10 +1,5 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if ($env:JIUDOWN_SKILL_CLI) {
-    & $env:JIUDOWN_SKILL_CLI @args
-    exit $LASTEXITCODE
-}
-
 function Invoke-StaticSkill {
     $static = Join-Path $root 'tools/scrape-worker/static_cli.py'
     foreach ($python in @('python.exe', 'py.exe', 'python3.exe')) {
@@ -15,6 +10,16 @@ function Invoke-StaticSkill {
         }
     }
     throw 'Static mode requires Python 3.9+'
+}
+
+# The pinned native CLI predates the compact preview command.
+if ($args[0] -eq 'read' -and $args -contains '--preview') {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    Invoke-StaticSkill @args
+}
+if ($env:JIUDOWN_SKILL_CLI) {
+    & $env:JIUDOWN_SKILL_CLI @args
+    exit $LASTEXITCODE
 }
 
 if ($env:JIUDOWN_STATIC -eq '1' -or ($args[0] -eq 'download' -and $args -contains '--out')) {

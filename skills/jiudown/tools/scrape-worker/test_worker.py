@@ -25,6 +25,11 @@ class Fixture(BaseHTTPRequestHandler):
             return
         if self.path == "/demo":
             body = '<title>网页抓取测试</title><a href="/demo/one.txt">第一个文件</a><a href="/demo/two.txt">第二个文件</a>'.encode()
+        elif self.path == "/placeholder":
+            body = b"""<title>Cover</title>
+            <meta property="og:image" content="//i0.hdslb.com/bfs/archive/transparent.png@1200w">
+            <img src="//s.pximg.net/www/images/pixiv_logo20250128.png">
+            <meta name="twitter:image" content="/cover.jpg">"""
         elif self.path == "/empty":
             body = b"<title>Empty</title><p>No resources</p>"
         elif self.path == "/dynamic":
@@ -104,6 +109,10 @@ class WorkerTests(unittest.TestCase):
         result = self.worker("/dynamic", dynamic=True)
         self.assertNotIn("error", result, result)
         self.assertIn(self.base + "/dynamic.pdf", {resource["url"] for resource in result["resources"]})
+
+    def test_placeholder_fallback(self):
+        result = self.worker("/placeholder")
+        self.assertEqual([r["url"] for r in result["resources"]], [self.base + "/cover.jpg"])
 
     def test_empty_page_reports_error(self):
         self.assertIn("error", self.worker("/empty"))

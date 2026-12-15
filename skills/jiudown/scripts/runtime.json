@@ -1,5 +1,5 @@
 {
-  "tag": "skill-v0.2.1-win64",
+  "tag": "v0.1.2-alpha.3",
   "assets": [
     {
       "id": "core",
@@ -37,11 +37,11 @@
     {
       "id": "scrape",
       "group": "scrape",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.1-win64/jiudown-scrape-windows-x64.zip",
-      "size": 110109843,
-      "sha256": "f914377be98cb41d70bff098801f4d17d8df606fe4929d34557a7c5f1fb131e0",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2-alpha.3/jiudown-scrape-windows-x64.zip",
+      "size": 110113644,
+      "sha256": "29c4bead6cf19fbb1e285ea16c97839e004ab4bbb718160a7942cc8cbeea8393",
       "files": {
-        "jiudown-scrape.exe": "91ba758fe3d7d99d683496b2113872ce023dc78141c267255f591d6b851ab8b9",
+        "jiudown-scrape.exe": "5dece00fc13962ee7993d6f222d9a0b54fa6c8787cf338cf0987284c02619a93",
         "Scrapling-LICENSE.txt": "5c782ef0346e4fbfe0dc76fd435f181a0f1e4a1a7a6b13c169c6e74314ff5964",
         "Scrapling-DEPENDENCIES.txt": "3e1d0f6e806066f0315e4551c97a5cf0cca010895764372a3c45e7c4ad315be1"
       }

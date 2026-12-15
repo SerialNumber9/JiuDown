@@ -18,3 +18,4 @@ __pycache__/
 /skills/jiudown/data
 /skills/jiudown/logs
 /skills/jiudown/TEMP/
+/jiudown-token-raw.json

@@ -6,7 +6,7 @@ description: >-
   Prefer `read` for page understanding, `fetch` when page content must be saved locally, and `download` only for a specific selected resource. Both read and fetch use static HTTP by default; use `--dynamic` only with explicit user permission.
 license: LICENSES.md
 metadata:
-  version: 0.2.1
+  version: 0.2.3
   portability: agent-agnostic
 ---
 
@@ -61,6 +61,13 @@ Before calling `read` or `fetch`, tell the user:
 > Only save or reuse content you are authorized to use. Check copyright and license terms before keeping any resource.
 
 The CLI also includes the same `copyright_notice` field in every `read` and `fetch` result. Repeat the notice when presenting resources and before any download. If the user cannot confirm authorization, stop after extraction and do not download.
+
+## Title and cover only
+
+For a title and preview URL, prefer `CLI read URL --preview` (Python 3.9+, static).
+Use `data.title` and `data.image`. A null image means no reliable preview was
+found. Never substitute a related item or assume a preview is the original file.
+Use full read for resource discovery.
 
 ## Primary workflow: read a page
 

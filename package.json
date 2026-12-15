@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-jiudown",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "JiuDown web reader and download skill for DeepSeek Harness",
   "license": "Apache-2.0",
   "repository": {
@@ -31,6 +31,7 @@
     "skills/jiudown/scripts/*.ps1",
     "skills/jiudown/scripts/*.sh",
     "skills/jiudown/scripts/runtime.json",
+    "skills/jiudown/tools/scrape-worker/preview.py",
     "skills/jiudown/tools/scrape-worker/static_cli.py",
     "skills/jiudown/tools/scrape-worker/resource_types.py"
   ],

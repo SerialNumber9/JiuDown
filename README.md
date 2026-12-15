@@ -79,6 +79,95 @@ Without a target, the script requires one unambiguous session marker. Use `-Agen
 
 For other compatible agents, install only [skills/jiudown](skills/jiudown) in the requesting agent’s private skills directory. The root `SKILL.md` is the installation guide. For Codex, Claude Code or dsh, use `-SkillOnly` (PowerShell) or `--skill-only` (Bash) to skip plugin registration.
 
+## How many tokens does resource extraction save?
+
+### Title and cover only
+
+From `skills/jiudown`, run the following command with Python 3.9+ installed. No third-party Python packages are required.
+
+```sh
+bash scripts/jiudown.sh read "https://www.youtube.com/watch?v=jNQXAC9IVRw" --preview
+```
+
+**Alpha 3 preview mode reduced tool output by 85.31% in this test.** We requested the same 13 public URLs separately with the updated native Windows `read` and Python `read --preview`. Both returned all 13 titles. Totals include only the 10 URLs whose titles and preview URLs matched the page snapshots.
+
+| Site | Matched / tested | Full output | Preview output | Savings |
+| --- | ---: | ---: | ---: | ---: |
+| X | 3/3 | 2,662 | 228 | 91.44% |
+| Pixiv | 2/4 | 1,699 | 144 | 91.52% |
+| Bilibili | 2/3 | 877 | 239 | 72.75% |
+| YouTube | 3/3 | 413 | 219 | 46.97% |
+| Total | 10/13 | 5,651 | 830 | 85.31% |
+
+Two Pixiv URLs supplied only logos and one Bilibili URL a transparent cover. Preview mode returned `image: null` for all three. Two of the four Pixiv URLs were language variants of one artwork. No images were downloaded. Across all 13 URLs the totals were 7,546 and 999 tokens.
+
+**Estimates by integration**　We added one instruction load to each ten-page total from the shared scripts. Codex and Antigravity use the full skill file, Claude Code and DSH the body, and the Codex shortcut also includes its forwarding instructions.
+
+| Entry | Instructions | Full total | Preview total | Savings |
+| --- | ---: | ---: | ---: | ---: |
+| Codex | 2,366 | 8,017 | 3,196 | 60.13% |
+| Codex `$jiudown` | 2,484 | 8,135 | 3,314 | 59.26% |
+| Claude Code | 2,217 | 7,868 | 3,047 | 61.27% |
+| DSH | 2,217 | 7,868 | 3,047 | 61.27% |
+| Antigravity | 2,366 | 8,017 | 3,196 | 60.13% |
+
+Measured on 2026-12-15 with `o200k_base` on complete final JSON responses including the copyright notice. Two failed attempts, system prompts, history and model replies are excluded. Use full `read` for resource lists. These estimates do not measure provider billing.
+
+<details>
+<summary>Earlier tests and HTML comparisons</summary>
+
+### Earlier four-integration baseline · 2026-12-15
+
+**5 of 13 public URLs passed across all four integrations.** The task was to extract the page title and preview image URL. Token totals include only passing URLs, counted once each.
+
+| Page | Passed / tested | Full HTML | Full JiuDown JSON | Title and image URL only |
+| --- | ---: | ---: | ---: | ---: |
+| X profiles | 3 / 3 | 177,775 | 2,637 | 123 |
+| Bilibili videos | 2 / 3 | 136,497 | 877 | 169 |
+| Pixiv artworks | 0 / 4 | — | — | — |
+| YouTube videos | 0 / 3 | — | — | — |
+| Total | 5 / 13 | 314,272 | 3,514 | 292 |
+
+Across those five pages, full JSON used **98.88% fewer tokens** than HTML, but about **12 times** as many as compact two-field JSON. Filter locally if you only need those fields. The estimates below add instruction costs to full JSON and compare against full HTML.
+
+| Entry point | Savings with one load | Savings with a load per page |
+| --- | ---: | ---: |
+| Codex `$jiudown:jiudown` | 98.17% | 95.32% |
+| Codex `$jiudown` | 98.13% | 95.13% |
+| Claude Code | 98.20% | 95.47% |
+| DSH | 98.20% | 95.47% |
+| Antigravity | 98.19% | 95.40% |
+
+**Checks**　The four installed packages made 52 native Windows static `read` calls. We fetched comparison HTML separately without login. All four titles had to match the reference exactly and all resource lists had to include its non-placeholder preview URL. We checked avatars on X and covers on Bilibili without downloading media. One Bilibili cover was transparent. Four Pixiv URLs covered three works, with localized titles and some site logos. All three YouTube reference pages lacked preview metadata and native reads found no resources.
+
+Independent requests can receive different responses. The instruction estimates and `o200k_base` counting rules below apply here too. We did not measure built-in browsing tools, retries or actual billing. This small mixed sample cannot establish average savings across sites.
+
+### Synthetic pages · Python static mode
+
+**Estimated input fell by 30.7%–31.4% when one session reused the instructions across nine pages.** Loading them again for every page increased input by 23.9%–30.0%. Most savings came from filtering out unrelated script data.
+
+| Entry point | Instruction tokens per load | Savings with one load | Savings with a load per page |
+| --- | ---: | ---: | ---: |
+| Codex `$jiudown:jiudown` | 2,240 | 31.1% | -26.6% |
+| Codex `$jiudown` | 2,358 | 30.7% | -30.0% |
+| Claude Code | 2,145 | 31.4% | -23.9% |
+| DSH | 2,145 | 31.4% | -23.9% |
+| Antigravity | 2,187 | 31.2% | -25.1% |
+
+Negative savings mean more tokens. Comparing only raw HTML with the full `read` JSON response, input fell from 31,055 to 19,164 tokens (38.3%). Each row totals three synthetic pages.
+
+| Page type | HTML | JSON | Savings |
+| --- | ---: | ---: | ---: |
+| Script-heavy, 6 images per page | 26,213 | 1,362 | 94.8% |
+| Compact, 3 images per page | 453 | 816 | −80.1% |
+| Galleries, 30–160 images per page | 4,389 | 16,986 | −287.0% |
+
+Per-image metadata adds overhead in galleries. A tool returning only titles and absolute URLs could use less input. Compact JSON for those fields took just 5,724 tokens across the nine pages.
+
+**Scope (2026-12-15)**　All 36 Python static reads across four agent packages matched the expected titles and image URLs. The Windows native preflight timed out and was excluded. We used `o200k_base` and compared aggregate counts against sending full HTML to the model. We estimated instruction costs using the full Codex and Antigravity skill files and the Claude Code and DSH bodies. The Codex shortcut adds 118 tokens. Estimates exclude system prompts, tool calls, replayed history, caching and model replies. They do not measure provider billing or built-in browsing tools.
+
+</details>
+
 ## ✨ Key Features
 
 | Area | Highlights |

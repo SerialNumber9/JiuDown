@@ -8,6 +8,7 @@ from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
 from scrapling.fetchers import Fetcher, StealthyFetcher
 
+from preview import placeholder, preview
 from resource_types import MAX_RESOURCES, resource_kind
 
 
@@ -16,18 +17,28 @@ def extract(page, captured=()):
     base_url = str(page.url)
     base_tag = page.css("base[href]::attr(href)").get()
     base_url = urljoin(base_url, base_tag) if base_tag else base_url
-    title = (page.css("title::text").get() or urlsplit(str(page.url)).hostname or "网页资源").strip()[:200]
+    title = page.css("title::text").get() or ""
+
+    title, cover = preview(
+        str(page.url), base_url, title,
+        (node.attrib for node in page.css("meta[content]")),
+        page.css('link[as="image"]::attr(href)').getall(),
+        page.css("script::text").getall() if "youtube.com" in str(page.url) else (),
+        page.css('[style*="ytimg.com"]::attr(style)').getall(),
+    )
+
+    title = title or urlsplit(str(page.url)).hostname or "网页资源"
 
     def add(raw, kind=None, label=""):
         if not raw or len(resources) >= MAX_RESOURCES:
             return
-        absolute = urljoin(base_url, html.unescape(str(raw)).strip())
         try:
+            absolute = urljoin(base_url, html.unescape(str(raw)).strip())
             parts = urlsplit(absolute)
             if parts.scheme not in {"http", "https", "magnet"} or len(absolute) > 16384:
                 return
             if parts.scheme != "magnet":
-                if not parts.hostname or parts.username or parts.password:
+                if not parts.hostname or parts.username or parts.password or placeholder(parts):
                     return
                 absolute = urlunsplit(parts._replace(fragment=""))
         except ValueError:
@@ -39,6 +50,7 @@ def extract(page, captured=()):
         name = " ".join(str(label or fallback).split())[:180]
         resources[absolute] = {"url": absolute, "name": name, "kind": kind, "referer": str(page.url)}
 
+    add(cover, "image")
     for node in page.css("a[href]"):
         attrs = node.attrib
         add(attrs["href"], "file" if "download" in attrs else None, attrs.get("download") or node.get_all_text())

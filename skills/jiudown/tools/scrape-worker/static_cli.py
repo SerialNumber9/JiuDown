@@ -1,4 +1,6 @@
 """Static CLI for a source-only skill installation. Python 3.9+, no pip."""
+import gzip
+import io
 import json
 import shutil
 import sys
@@ -7,12 +9,13 @@ from pathlib import Path
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from preview import placeholder, preview
 from resource_types import MAX_RESOURCES, resource_kind
 
 NOTICE = ("Only save or reuse content you are authorized to use. "
           "Check copyright and license terms before keeping any resource.")
 LIMIT = 8 * 1024 * 1024
-USAGE = "doctor | read URL | fetch URL --out FILE | download URL --out FILE"
+USAGE = "doctor | read URL [--preview] | fetch URL --out FILE | download URL --out FILE"
 
 
 def validate(url):
@@ -29,25 +32,48 @@ class Redirects(HTTPRedirectHandler):
 
 
 class Page(HTMLParser):
-    def __init__(self, url):
+    def __init__(self, url, compact=False):
         super().__init__()
         self.url = self.base = url
+        self.compact = compact
         self.title = []
         self.in_title = False
         self.resources = {}
+        self.metadata = []
+        self.links = []
+        self.styles = []
+        self.scripts = []
+        self.in_script = False
+
+    def get_preview(self):
+        return preview(self.url, self.base, "".join(self.title), self.metadata, self.links, self.scripts, self.styles)
 
     def handle_data(self, data):
         if self.in_title:
             self.title.append(data)
+        if self.in_script and "ytInitialData" in data:
+            self.scripts.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_script = False
         if tag == "title":
             self.in_title = False
 
     def handle_starttag(self, tag, attrs):
         attr = dict(attrs)
+        if "ytimg.com" in (attr.get("style") or ""):
+            self.styles.append(attr["style"])
+        if tag == "script":
+            self.in_script = True
+        elif tag == "meta":
+            self.metadata.append(attr)
+        elif tag == "link" and attr.get("as") == "image":
+            self.links.append(attr.get("href"))
         if tag == "title":
-            self.in_title = True
+            self.in_title = not self.title
+        if self.compact and tag != "base":
+            return
         raw = attr.get("href" if tag in ("a", "base") else "src")
         if not raw or len(self.resources) >= MAX_RESOURCES:
             return
@@ -61,7 +87,7 @@ class Page(HTMLParser):
         if tag not in ("img", "video", "audio", "source", "a"):
             return
         kind = resource_kind(url) or {"img": "image", "video": "video", "audio": "audio"}.get(tag)
-        if kind and url not in self.resources:
+        if kind and url not in self.resources and not placeholder(urlsplit(url)):
             name = attr.get("alt") or unquote(urlsplit(url).path.split("/")[-1]) or kind
             self.resources[url] = dict(url=url, name=name[:180], kind=kind,
                                        referer=self.url, selected=True)
@@ -85,6 +111,9 @@ def run(args):
                     native=False, dynamic=False)
     if args in (["help"], ["--help"]):
         return dict(usage=USAGE)
+    compact = len(args) == 3 and args[0] == "read" and "--preview" in args
+    if compact:
+        args = [a for a in args if a != "--preview"]
     if "--dynamic" in args:
         raise ValueError("Dynamic rendering requires the native skill and scrape worker")
     if len(args) == 4 and args[0] in ("fetch", "download") and args[2] == "--out":
@@ -99,10 +128,24 @@ def run(args):
         body = response.read(LIMIT + 1)
         if len(body) > LIMIT:
             raise ValueError("Page exceeds 8 MiB")
-        page = Page(response.url)
+        encoding = response.headers.get("Content-Encoding", "identity").lower()
+        if encoding in ("gzip", "x-gzip"):
+            with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
+                body = stream.read(LIMIT + 1)
+            if len(body) > LIMIT:
+                raise ValueError("Decoded page exceeds 8 MiB")
+        elif encoding != "identity":
+            raise ValueError("Unsupported page encoding: " + encoding)
+        page = Page(response.url, compact)
         page.feed(body.decode(response.headers.get_content_charset() or "utf-8", "replace"))
         page.close()
-        result = dict(url=response.url, title="".join(page.title).strip()[:200],
+        title, image = page.get_preview()
+        if compact:
+            return dict(title=title, image=image, copyright_notice=NOTICE)
+        if image and image not in page.resources and len(page.resources) < MAX_RESOURCES:
+            page.resources[image] = dict(url=image, name=title or "image", kind="image",
+                                         referer=response.url, selected=True)
+        result = dict(url=response.url, title=title,
                       resources=list(page.resources.values()), dynamic=False,
                       truncated=len(page.resources) >= MAX_RESOURCES, copyright_notice=NOTICE)
         if args[0] == "fetch":
@@ -115,7 +158,12 @@ if __name__ == "__main__":
     argv = sys.argv[1:]
     command = argv[0] if argv else ""
     try:
-        print(json.dumps(dict(command=command, ok=True, data=run(argv))))
+        data = run(argv)
+        message = dict(command=command, ok=True, data=data)
+        if "--preview" in argv:
+            sys.stdout.buffer.write((json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n").encode())
+        else:
+            print(json.dumps(message))
     except Exception as error:
         print(json.dumps(dict(command=command, ok=False,
                               error=dict(code="static_error", message=str(error)))))

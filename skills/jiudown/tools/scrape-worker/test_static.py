@@ -1,4 +1,5 @@
 """Offline regression tests for a clean Codex installation."""
+import gzip
 import json
 import subprocess
 import sys
@@ -19,6 +20,12 @@ HTML = b"""<title>Test &amp; Demo</title><base href="/files/">
 class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
+        if self.path == "/gzip":
+            self.send_header("Content-Encoding", "gzip")
+            self.end_headers()
+            self.wfile.write(gzip.compress(b'<title>First</title><title>First</title>'
+                                          b'<meta property="og:image" content="/poster.jpg">'))
+            return
         self.end_headers()
         self.wfile.write(HTML if self.path == "/" else b"test")
 
@@ -50,6 +57,43 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(data["title"], "Test & Demo")
         self.assertEqual([r["url"] for r in data["resources"]],
                          [self.url + "files/a.png", self.url + "files/b.pdf"])
+
+    def test_preview(self):
+        data = self.cli("read", self.url + "gzip", "--preview")
+        self.assertEqual(data["title"], "First")
+        self.assertEqual(data["image"], self.url + "poster.jpg")
+        self.assertNotIn("resources", data)
+        self.assertIsNone(self.cli("read", self.url, "--preview")["image"])
+
+    def test_site_metadata(self):
+        for url, image in [
+            ("https://www.bilibili.com/video/BV123", "//i0.hdslb.com/bfs/archive/transparent.png@1280w"),
+            ("https://www.pixiv.net/artworks/123", "https://s.pximg.net/www/images/pixiv_logo2025.png"),
+            ("https://example.org", "javascript:alert(1)"),
+        ]:
+            page = Page(url)
+            page.feed(f'<meta property="og:image" content="{image}"><img src="unrelated.jpg">')
+            self.assertIsNone(page.get_preview()[1])
+        page = Page("https://www.pixiv.net/en/artworks/123")
+        page.feed('<title>Localized</title><meta name="twitter:title" content="Original">')
+        self.assertEqual(page.get_preview()[0], "Original")
+
+    def test_watch_metadata(self):
+        video = "abcdefghijk"
+        url = "https://www.youtube.com/watch?v=" + video
+        image = "https://i.ytimg.com/vi/" + video + "/hqdefault.jpg"
+        overlay = {"playerOverlayVideoDetailsRenderer": {"title": {"simpleText": "Video"}}}
+        data = {"currentVideoEndpoint": {"watchEndpoint": {"videoId": video}},
+                "playerOverlays": {"playerOverlayRenderer": {"videoDetails": overlay}}}
+        for markup in [f'<link as="image" href="{image}">', f'<div style="background:url({image})"></div>']:
+            page = Page(url)
+            page.feed('<title>- YouTube</title><script>var ytInitialData = {bad}</script>'
+                      '<link as="image" href="https://i.ytimg.com/vi/other/poster.jpg">'
+                      '<script>var ytInitialData = ' + json.dumps(data) + ';</script>' + markup)
+            self.assertEqual(page.get_preview(), ("Video", image))
+        other = Page(url.replace(video, "12345678901"))
+        other.feed('<script>var ytInitialData = ' + json.dumps(data) + ';</script>' + markup)
+        self.assertEqual(other.get_preview(), ("", None))
 
     def test_save(self):
         with tempfile.TemporaryDirectory() as tmp:

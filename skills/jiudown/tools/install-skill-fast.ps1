@@ -95,7 +95,7 @@ foreach ($dest in $targets) {
         }
         $worker = Join-Path $stage 'tools\scrape-worker'
         [IO.Directory]::CreateDirectory($worker) | Out-Null
-        foreach ($name in 'static_cli.py','resource_types.py') {
+        foreach ($name in 'static_cli.py','resource_types.py','preview.py') {
             Copy-Item -LiteralPath (Join-Path $source "tools\scrape-worker\$name") -Destination $worker
         }
         if ($plugin -and $dest -eq (Join-Path $market 'skills/jiudown') -and [IO.Directory]::Exists($dest)) {

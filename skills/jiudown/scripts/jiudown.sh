@@ -2,7 +2,12 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$ROOT/../.." 2>/dev/null && pwd || true)"
-if [[ -n "${JIUDOWN_SKILL_CLI:-}" ]]; then
+if [[ "${1:-}" == read && " $* " == *" --preview "* ]]; then
+  if command -v python3 >/dev/null; then
+    exec python3 "$ROOT/tools/scrape-worker/static_cli.py" "$@"
+  fi
+  exec python "$ROOT/tools/scrape-worker/static_cli.py" "$@"
+elif [[ -n "${JIUDOWN_SKILL_CLI:-}" ]]; then
   exec "$JIUDOWN_SKILL_CLI" "$@"
 elif [[ "${OS:-}" == Windows_NT ]] && command -v powershell.exe >/dev/null 2>&1; then
   exec powershell.exe -NoProfile -File "$ROOT/scripts/jiudown.ps1" "$@"

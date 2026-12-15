@@ -85,6 +85,7 @@ class InstallScope(unittest.TestCase):
                 skill = root / manifest["skills"]
                 self.assertTrue((skill / "SKILL.md").is_file())
                 self.assertTrue((skill / "scripts/runtime.json").is_file())
+                self.assertTrue((skill / "tools/scrape-worker/preview.py").is_file())
                 self.assertFalse((skill / "target").exists())
                 shortcut = config / "skills/jiudown/SKILL.md"
                 self.assertEqual(shortcut.read_bytes(), (SKILL / "tools/codex-shortcut.md").read_bytes())

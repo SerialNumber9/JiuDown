@@ -1,5 +1,13 @@
 # JiuDown Skill
 
+## Read a title and preview URL
+
+Run `powershell -NoProfile -File scripts/jiudown.ps1 read "URL" --preview`
+or `bash scripts/jiudown.sh read "URL" --preview` from the skill directory.
+The wrapper uses Python 3.9+ without third-party packages. It returns
+`data.title`, `data.image` (null if unavailable), and the copyright notice.
+This static mode does not fetch images. Omit the flag for the resource list.
+
 ## Codex and dsh on Windows x64
 
 For Codex, use the repository's plugin installation instructions
