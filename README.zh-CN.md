@@ -16,7 +16,7 @@
 
 JiuDown 为 **Codex、Claude Code 和 DeepSeek Harness（dsh）** 提供原生插件。Antigravity 通过 Skills & Rules 加载同一份 [Skill](skills/jiudown/SKILL.md)。你也可以单独使用 Rust 命令行工具或 [Windows / Linux 桌面版](https://github.com/SerialNumber9/JiuDown/releases)。
 
-**网页预览任务的上下文占用综合减少约 85%。**
+**提取 9 个网页的标题，JiuDown 比 Codex 自带网页工具默认逐页读取少用 96.13% 的输入 token。** 即使与 Codex 的批量精简读取相比，仍能节省 **70.52%**。
 
 > 试着对 Agent 说「列出这个网页上的视频清晰度和字幕，等我选好再下载。」
 
