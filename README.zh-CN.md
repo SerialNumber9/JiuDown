@@ -101,7 +101,7 @@ powershell -NoProfile -File scripts/jiudown.ps1 read "https://www.youtube.com/wa
 | DSH | 3,047 | 1,120 | 63.24% |
 | Antigravity | 3,196 | 1,169 | 63.42% |
 
-按下文的 `o200k_base` 口径估算。各行共用工具输出，按入口计算说明长度。精简版说明仅在本地测试，已发布的 Alpha 3 仍使用原说明。未测客户端内置网页工具或实际账单。
+按下文的 `o200k_base` 口径估算。各行共用工具输出，按入口计算说明长度。Alpha 4（插件 0.2.4）采用精简版说明，运行组件沿用 Alpha 3。未测客户端内置网页工具或实际账单。
 
 ### Alpha 3 发布时的基线
 

@@ -101,7 +101,7 @@ bash scripts/jiudown.sh read "https://www.youtube.com/watch?v=jNQXAC9IVRw" --pre
 | DSH | 3,047 | 1,120 | 63.24% |
 | Antigravity | 3,196 | 1,169 | 63.42% |
 
-Estimates use the `o200k_base` method below, shared tool outputs and per-entry instruction lengths. The released Alpha 3 still uses the previous instructions. This local test does not measure built-in browsing tools or billing.
+Estimates use the `o200k_base` method below, shared tool outputs and per-entry instruction lengths. Alpha 4 (plugins 0.2.4) includes the shorter instructions and reuses the Alpha 3 runtime. This local test does not measure built-in browsing tools or billing.
 
 ### Alpha 3 release baseline
 
