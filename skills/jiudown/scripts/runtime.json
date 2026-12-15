@@ -25,7 +25,7 @@
     {
       "id": "bt",
       "group": "bt",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/skill-v0.2.1-win64/jiudown-bt-windows-x64.zip",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2/jiudown-bt-windows-x64.zip",
       "size": 10598623,
       "sha256": "edc5685ee40f8256b7535ea0d26e83fb9c412ae7fe1249e2f619f9972d4f6d34",
       "files": {
