@@ -32,7 +32,7 @@ Reports runtime mode, resolved paths and missing components. In native-lazy mode
 ## Quick lookups
 
 - `CLI read URL --preview` returns only the title, preview image URL (possibly null), and copyright notice via Python 3.9+. A preview is not the original file.
-- `CLI x-auth [--listen [--port 18427] [--token <tok>] | --cookie-browser <firefox|edge|chrome> | --cookies <path> | --header <cookie> | --clear]` checks or caches user-authorized X cookies into `x-cookies.txt`. Public non-sensitive X content does not require cookies; full `/media` scraping or sensitive/login-gated content requires explicit user authorization (e.g. via the bundled Edge/Chrome extension `extensions/jiudown-cookie-bridge` paired with `CLI x-auth --listen`).
+- `CLI x-auth [--listen [--port 18427] [--token <tok>] | --cookie-browser <firefox|edge|chrome> | --cookies <path> | --header <cookie> | --clear]` checks, caches, or clears user-authorized X cookies (Windows DPAPI `x-cookies.dpapi`; Unix `0600` `x-cookies.txt`). Public non-sensitive X content does not require cookies; full `/media` scraping or sensitive/login-gated content requires explicit user authorization (e.g. via `extensions/jiudown-cookie-bridge` paired with `CLI x-auth --listen` using a mandatory one-time token).
 - `CLI x-profile URL [--cookie-browser <browser>] [--cookies <path>]` lists public creator media via syndication when no cookies are configured, or full authenticated media when authorized cookies are present.
 - `CLI pixiv PID_OR_URL` discovers Pixiv artwork or profile resources.
 - `CLI magnet-search QUERY` ranks public results by swarm health. Recommendations do not imply consent.

@@ -119,6 +119,7 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
                 return Ok(json!({
                     "imported": count,
                     "port": port,
+                    "storage": x_profile::storage_protection(),
                     "has_auth_token": has_auth,
                     "has_ct0": has_ct0,
                     "path": path.to_string_lossy(),
@@ -126,7 +127,7 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             }
             if has_flag(rest, "--clear") {
                 let path = x_profile::saved_cookie_path();
-                let removed = x_profile::clear_saved_x_cookies();
+                let removed = x_profile::clear_saved_x_cookies()?;
                 return Ok(json!({
                     "cleared": removed,
                     "path": path.to_string_lossy(),
@@ -170,6 +171,7 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             Ok(json!({
                 "has_auth_token": has_auth,
                 "has_ct0": has_ct0,
+                "storage": x_profile::storage_protection(),
                 "path": path.to_string_lossy(),
                 "cookie_browser": config.cookie_browser,
             }))

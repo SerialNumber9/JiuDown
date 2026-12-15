@@ -126,6 +126,17 @@ fn safe_folder_name(title: &str, username: &str) -> String {
     }
 }
 
+pub fn storage_protection() -> &'static str {
+    #[cfg(windows)]
+    {
+        "dpapi"
+    }
+    #[cfg(not(windows))]
+    {
+        "file-0600"
+    }
+}
+
 pub fn saved_cookie_path() -> std::path::PathBuf {
     #[cfg(windows)]
     {
@@ -210,10 +221,11 @@ fn write_protected_cookies(netscape_text: &str) -> Result<(), String> {
     {
         let encrypted = protect_bytes(netscape_text.as_bytes())?;
         std::fs::write(&path, encrypted).map_err(|e| e.to_string())?;
-        // Remove any legacy plaintext file if present
+        // Remove any legacy plaintext file if present; fail loudly if removal fails
         let legacy = legacy_plaintext_cookie_path();
         if legacy != path && legacy.exists() {
-            let _ = std::fs::remove_file(legacy);
+            std::fs::remove_file(&legacy)
+                .map_err(|e| format!("已写入加密凭据，但清理旧明文文件 {} 失败：{e}", legacy.display()))?;
         }
         Ok(())
     }
@@ -251,17 +263,21 @@ fn read_protected_cookies() -> Option<String> {
     }
 }
 
-pub fn clear_saved_x_cookies() -> bool {
+pub fn clear_saved_x_cookies() -> Result<bool, String> {
     let mut removed = false;
     let primary = saved_cookie_path();
-    if primary.exists() && std::fs::remove_file(&primary).is_ok() {
+    if primary.exists() {
+        std::fs::remove_file(&primary)
+            .map_err(|e| format!("删除凭据文件 {} 失败：{e}", primary.display()))?;
         removed = true;
     }
     let legacy = legacy_plaintext_cookie_path();
-    if legacy != primary && legacy.exists() && std::fs::remove_file(&legacy).is_ok() {
+    if legacy != primary && legacy.exists() {
+        std::fs::remove_file(&legacy)
+            .map_err(|e| format!("删除旧明文凭据文件 {} 失败：{e}", legacy.display()))?;
         removed = true;
     }
-    removed
+    Ok(removed)
 }
 
 pub fn x_cookie_status() -> (bool, bool, std::path::PathBuf) {
@@ -388,13 +404,13 @@ pub fn listen_x_auth_bridge(
                     }
                 }
 
-                // Strictly reject any web page Origin; only allow browser extension origins
+                // Strictly require a browser extension Origin; reject missing or web origins
                 let cors_header = match origin_header {
                     Some(origin) if is_allowed_bridge_origin(origin) => format!(
                         "Access-Control-Allow-Origin: {origin}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, X-JiuDown-Token\r\nConnection: close\r\n"
                     ),
-                    Some(_) => {
-                        let msg = "Forbidden origin";
+                    _ => {
+                        let msg = "Forbidden origin (browser extension origin required)";
                         let resp = format!(
                             "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{msg}",
                             msg.len()
@@ -402,7 +418,6 @@ pub fn listen_x_auth_bridge(
                         let _ = stream.write_all(resp.as_bytes());
                         continue;
                     }
-                    None => "Connection: close\r\n".to_owned(),
                 };
 
                 if first_line.starts_with("OPTIONS ") {
@@ -432,7 +447,10 @@ pub fn listen_x_auth_bridge(
                 let body = String::from_utf8_lossy(body_bytes);
                 match import_x_cookies_from_text(&body) {
                     Ok(count) => {
-                        let msg = format!("{{\"ok\":true,\"imported\":{count}}}");
+                        let protection = storage_protection();
+                        let msg = format!(
+                            "{{\"ok\":true,\"imported\":{count},\"storage\":\"{protection}\"}}"
+                        );
                         let resp = format!(
                             "HTTP/1.1 200 OK\r\n{cors_header}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{msg}",
                             msg.len()

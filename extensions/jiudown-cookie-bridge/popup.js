@@ -66,8 +66,16 @@ syncBtn.addEventListener("click", async () => {
     if (!resp.ok) {
       throw new Error(text || `HTTP ${resp.status}`);
     }
+    let storage = "";
+    try {
+      storage = JSON.parse(text).storage || "";
+    } catch {}
     tokenEl.value = "";
-    statusEl.textContent = "同步成功！本机 JiuDown 已加密保存你的 X 登录态。";
+    if (storage === "dpapi") {
+      statusEl.textContent = "同步成功！本机 JiuDown 已通过 Windows DPAPI 加密保存你的 X 登录态。";
+    } else {
+      statusEl.textContent = "同步成功！本机 JiuDown 已以仅当前用户可读权限（0600）保存你的 X 登录态。";
+    }
   } catch (err) {
     statusEl.textContent = `同步失败：${err.message || err}`;
   } finally {
