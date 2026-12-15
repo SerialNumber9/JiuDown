@@ -27,15 +27,13 @@ Send this request to Codex. Only the Python 3.9+ standard library is required.
 
 Static mode reads pages, saves HTML and downloads direct links. Dynamic rendering, media processing and BT require native components. Skip the link scripts if already installed through Codex.
 
-### Quick install for dsh (prebuilt skill bundle)
+### Native dsh install (Windows x64)
 
-Download the prebuilt skill bundle from the latest GitHub Release and register it for dsh: one download and one extract, no Rust toolchain and no cargo build.
+When a release includes a skill ZIP and its matching `.sha256`, run this from the repository root. Use `-Version` for a release tag or `-BundlePath` for a local ZIP. Add `-Lite` for the scraper variant. Move any existing dsh installation aside before upgrading.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill-fast.ps1 -Agents dsh
+powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents dsh
 ```
-
-Add `-Lite` for the half-size read-only bundle (`JiuDown-skill-windows-x64-lite.zip`, static `read`/`fetch` only).
 
 ### Other agents or local development
 

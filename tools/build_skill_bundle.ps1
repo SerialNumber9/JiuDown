@@ -1,22 +1,4 @@
 #requires -Version 5.1
-<#
-.SYNOPSIS
-    Builds the prebuilt JiuDown Agent Skill bundle for Windows x64.
-
-.DESCRIPTION
-    Produces dist\JiuDown-skill-windows-x64.zip containing everything a dsh
-    (or any other supported agent) needs to use the skill right away:
-    SKILL.md, references, scripts, source, jiudown-skill.exe and the runtime
-    bin\ directory.
-
-    A user can then install the skill with install-skill-fast.ps1: one
-    download and one Expand-Archive, with no git clone, no Rust toolchain,
-    and no cargo build.
-
-    -Lite produces JiuDown-skill-windows-x64-lite.zip with only the static
-    page scraper (jiudown-scrape.exe); that is enough for read/fetch and is
-    about half the download size. The full bundle adds yt-dlp/FFmpeg/BT.
-#>
 param(
     [string] $Project = (Split-Path -Parent $PSScriptRoot),
     [string] $Out = '',
@@ -34,7 +16,7 @@ $skill = Join-Path $project 'skills\jiudown'
 
 if (-not (Test-Path -LiteralPath (Join-Path $skill 'SKILL.md'))) { throw "Not a skill directory: $skill" }
 
-if (-not $SkillExe) {
+if (-not $SkillExe -and $SkipBuild) {
     $candidates = @(
         (Join-Path $skill 'target\release\jiudown-skill.exe'),
         (Join-Path $project 'target\release\jiudown-skill.exe')
@@ -49,38 +31,27 @@ if (-not $SkillExe -and -not $SkipBuild) {
 }
 if (-not $SkillExe -or -not (Test-Path -LiteralPath $SkillExe)) { throw 'jiudown-skill.exe not found' }
 
-if (-not $BinDir) {
-    $candidates = @(
-        (Join-Path $skill 'bin'),
-        (Join-Path $project 'target\release\bin'),
-        (Join-Path $project 'target\debug\bin'),
-        (Join-Path $env:LOCALAPPDATA 'JiuDown\bin'),
-        (Join-Path $project 'bin')
-    )
-    foreach ($candidate in $candidates) {
-        if ((Test-Path -LiteralPath (Join-Path $candidate 'yt-dlp.exe')) -and
-            (Test-Path -LiteralPath (Join-Path $candidate 'jiudown-scrape.exe')) -and
-            (Test-Path -LiteralPath (Join-Path $candidate 'jiudown-bt.exe'))) {
-            $BinDir = $candidate
-            break
-        }
-    }
-}
-if (-not $BinDir) { throw 'Complete runtime bin not found (yt-dlp.exe, ffmpeg.exe, ffprobe.exe, jiudown-scrape.exe, jiudown-bt.exe required)' }
-foreach ($name in @('yt-dlp.exe', 'ffmpeg.exe', 'ffprobe.exe', 'jiudown-scrape.exe', 'jiudown-bt.exe')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $BinDir $name))) { throw "Runtime is missing $name" }
+$required = @('jiudown-scrape.exe')
+if (-not $Lite) { $required += @('yt-dlp.exe', 'ffmpeg.exe', 'ffprobe.exe', 'jiudown-bt.exe') }
+if (-not $BinDir) { $BinDir = Join-Path $skill 'bin' }
+foreach ($name in $required) {
+    if (-not [IO.File]::Exists((Join-Path $BinDir $name))) { throw "Runtime is missing $name in $BinDir" }
 }
 
 $staging = Join-Path $project ("TEMP\skill-bundle-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
 try {
-    Get-ChildItem -LiteralPath $skill -Force | Where-Object { $_.Name -notin @('target', 'bin', 'data', 'logs') } |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $staging $_.Name) -Recurse -Force }
+    # Keep local settings, cookies and build artifacts out of the archive.
+    foreach ($name in @('SKILL.md', 'LICENSES.md', 'README.md', 'references', 'scripts')) {
+        Copy-Item -LiteralPath (Join-Path $skill $name) -Destination $staging -Recurse
+    }
     Copy-Item -LiteralPath $SkillExe -Destination (Join-Path $staging 'jiudown-skill.exe') -Force
     New-Item -ItemType Directory -Force -Path (Join-Path $staging 'bin') | Out-Null
-    $binNames = if ($Lite) { @('jiudown-scrape.exe', 'Scrapling-LICENSE.txt', 'Scrapling-DEPENDENCIES.txt') } else { $null }
-    Get-ChildItem -LiteralPath $BinDir -File | Where-Object { -not $binNames -or $_.Name -in $binNames } | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path (Join-Path $staging 'bin') $_.Name) -Force
+    Get-ChildItem -LiteralPath $BinDir -File | Where-Object {
+        $_.Name -in $required -or $_.Name -match '(LICENSE|DEPENDENCIES|SOURCE|NOTICE).*\.txt$' -or
+            (-not $Lite -and $_.Name -match '^(avcodec|avdevice|avfilter|avformat|avutil|swresample|swscale|postproc)-\d+\.dll$')
+    } | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $staging 'bin')
     }
 
     New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -88,7 +59,8 @@ try {
     $zip = Join-Path $out $zipName
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
     $started = Get-Date
-    Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip -CompressionLevel Optimal
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($staging, $zip)
     $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     [System.IO.File]::WriteAllText("$zip.sha256", "$hash  $zipName`n")
     Write-Host ("Skill bundle: {0} ({1:N1} MB, {2:N1}s)" -f $zip, ((Get-Item -LiteralPath $zip).Length / 1MB), ((Get-Date) - $started).TotalSeconds)

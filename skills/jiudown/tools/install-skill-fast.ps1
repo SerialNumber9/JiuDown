@@ -1,102 +1,55 @@
 #requires -Version 5.1
-<#
-.SYNOPSIS
-    Fast install of the JiuDown Agent Skill from a GitHub Release bundle.
-
-.DESCRIPTION
-    Downloads JiuDown-skill-windows-x64.zip from GitHub Releases, extracts it
-    to ~/.agents/skills/jiudown and links the selected agent skill directories
-    to it (default: dsh only).
-
-    This is the fast path: one HTTP request and one Expand-Archive. It needs
-    no git clone, no Rust toolchain, no cargo build and no runtime setup,
-    because the bundle already contains jiudown-skill.exe and bin\.
-#>
 param(
     [string] $RepoSlug = 'SerialNumber9/JiuDown',
     [string] $Version = 'latest',
-    [string[]] $Agents = @('dsh'),
-    [string] $BundleUrl = '',
-    [string] $BundlePath = '',
-    [switch] $Lite,
-    [switch] $Force
+    [ValidateSet('dsh')] [string] $Agents = 'dsh',
+    [string] $BundlePath,
+    [ValidatePattern('^[a-fA-F0-9]{64}$')] [string] $Sha256,
+    [switch] $Lite
 )
 
 $ErrorActionPreference = 'Stop'
-$name = 'jiudown'
-$canonical = Join-Path $env:USERPROFILE ".agents\skills\$name"
-
-$agentTargets = [ordered]@{
-    'antigravity' = Join-Path $env:USERPROFILE ".gemini\antigravity\skills\$name"
-    'claude'      = Join-Path $env:USERPROFILE ".claude\skills\$name"
-    'codex'       = Join-Path $env:USERPROFILE ".codex\skills\$name"
-    'dsh'         = Join-Path $env:USERPROFILE ".dsh\skills\$name"
-    'cursor'      = Join-Path $env:USERPROFILE ".cursor\skills\$name"
-    'gemini'      = Join-Path $env:USERPROFILE ".gemini\skills\$name"
+$ProgressPreference = 'SilentlyContinue'
+$parent = Join-Path $env:USERPROFILE '.dsh\skills'
+$dest = Join-Path $parent 'jiudown'
+if (Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue) {
+    throw "Existing skill left intact: $dest. Move it aside before installing."
 }
-
-$selected = @()
-foreach ($entry in $Agents) {
-    foreach ($part in ($entry -split ',')) {
-        $key = $part.Trim().ToLowerInvariant()
-        if ($key -eq 'all') { $selected = @($agentTargets.Keys); break }
-        elseif ($agentTargets.Contains($key)) { if ($selected -notcontains $key) { $selected += $key } }
-        elseif ($key) { throw "Unknown agent target '$key'. Supported: all, $($agentTargets.Keys -join ', ')" }
-    }
-}
-
-if ($BundlePath) {
-    $zip = (Resolve-Path -LiteralPath $BundlePath).Path
-} else {
-    $asset = if ($Lite) { 'JiuDown-skill-windows-x64-lite.zip' } else { 'JiuDown-skill-windows-x64.zip' }
-    if ($BundleUrl) { $url = $BundleUrl }
-    elseif ($Version -eq 'latest') { $url = "https://github.com/$RepoSlug/releases/latest/download/$asset" }
-    else { $url = "https://github.com/$RepoSlug/releases/download/$Version/$asset" }
-    $zip = Join-Path $env:TEMP ("jiudown-skill-windows-x64-" + [guid]::NewGuid().ToString('N') + ".zip")
-    Write-Host "Downloading $url"
-    $ProgressPreference = 'SilentlyContinue'
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-}
-
-$extract = Join-Path $env:TEMP ("jiudown-skill-extract-" + [guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($parent) | Out-Null
+$id = [guid]::NewGuid().ToString('N')
+# Extract on the same volume. Publish only after verification.
+$stage = Join-Path $parent ".jiudown-$id"
+$download = Join-Path $parent ".jiudown-$id.zip"
+$asset = if ($Lite) { 'JiuDown-skill-windows-x64-lite.zip' } else { 'JiuDown-skill-windows-x64.zip' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 try {
-    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $extract)
-    foreach ($required in @('SKILL.md', 'jiudown-skill.exe', 'bin\jiudown-scrape.exe')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $extract $required))) { throw "Bundle is missing $required" }
-    }
-    if (Test-Path -LiteralPath $canonical) {
-        $item = Get-Item -LiteralPath $canonical -Force
-        if ($item.LinkType -eq 'Junction' -or $item.LinkType -eq 'SymbolicLink') {
-            [System.IO.Directory]::Delete($canonical, $false)
-        } elseif ($Force) {
-            Remove-Item -LiteralPath $canonical -Recurse -Force
-        } else {
-            throw "$canonical already exists; pass -Force to replace it"
+    if ($BundlePath) {
+        $zip = (Resolve-Path -LiteralPath $BundlePath).Path
+        if (-not $Sha256) { $Sha256 = ((Get-Content -LiteralPath "$zip.sha256" -First 1) -split '\s+')[0] }
+    } else {
+        $release = if ($Version -eq 'latest') { 'latest/download' } else { "download/$Version" }
+        $url = "https://github.com/$RepoSlug/releases/$release/$asset"
+        if (-not $Sha256) {
+            $checksum = Invoke-WebRequest -Uri "$url.sha256" -UseBasicParsing -TimeoutSec 30
+            $Sha256 = ([Text.Encoding]::ASCII.GetString($checksum.RawContentStream.ToArray()) -split '\s+')[0]
         }
+        $zip = $download
+        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 600
     }
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $canonical) | Out-Null
-    Move-Item -LiteralPath $extract -Destination $canonical
+    if (-not $Sha256 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $Sha256) {
+        throw 'Bundle SHA256 mismatch'
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $stage)
+    $required = @('SKILL.md', 'scripts\jiudown.ps1', 'jiudown-skill.exe', 'bin\jiudown-scrape.exe')
+    if (-not $Lite) {
+        $required += @('bin\yt-dlp.exe', 'bin\ffmpeg.exe', 'bin\ffprobe.exe', 'bin\jiudown-bt.exe')
+    }
+    foreach ($file in $required) {
+        if (-not [IO.File]::Exists((Join-Path $stage $file))) { throw "Bundle is missing $file" }
+    }
+    [IO.Directory]::Move($stage, $dest)
+    Write-Host "Installed dsh skill: $dest"
 } finally {
-    if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
-    if (-not $BundlePath -and (Test-Path -LiteralPath $zip)) { Remove-Item -LiteralPath $zip -Force }
-}
-Write-Host "Skill: $canonical"
-
-foreach ($agent in $selected) {
-    $dest = $agentTargets[$agent]
-    if (Test-Path -LiteralPath $dest) {
-        $item = Get-Item -LiteralPath $dest -Force
-        if ($item.LinkType -eq 'Junction' -or $item.LinkType -eq 'SymbolicLink') {
-            [System.IO.Directory]::Delete($dest, $false)
-        } elseif ($Force) {
-            Remove-Item -LiteralPath $dest -Recurse -Force
-        } else {
-            throw "$dest already exists; pass -Force to replace it"
-        }
-    }
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-    New-Item -ItemType Junction -Path $dest -Target $canonical | Out-Null
-    Write-Host "[$agent] $dest -> $canonical"
+    if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
+    if ([IO.File]::Exists($download)) { [IO.File]::Delete($download) }
 }
