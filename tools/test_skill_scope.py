@@ -1,4 +1,5 @@
 """Exercise installer targeting with a fake runtime and isolated agent homes."""
+import json
 import os
 import shutil
 import subprocess
@@ -31,6 +32,8 @@ class InstallScope(unittest.TestCase):
             shell = script.endswith(".sh")
             cmd = [BASH] if shell else ["powershell.exe", "-NoProfile", "-File"]
             cmd.append(str(repo / "tools" / script))
+            if "codex" in expected:
+                cmd.append("--skill-only" if shell else "-SkillOnly")
             if explicit:
                 cmd.extend(["--agents" if shell else "-Agents", explicit])
             result = subprocess.run(cmd, env=env, cwd=home, capture_output=True, timeout=20)
@@ -48,6 +51,43 @@ class InstallScope(unittest.TestCase):
                 found.add(".antigravity")
             self.assertEqual(found, {"." + agent for agent in expected})
             self.assertFalse((home / ".agents/skills").exists())
+
+    @unittest.skipUnless(os.environ.get("CODEX_APP_RUNTIME_CLI_PATH") or shutil.which("codex"),
+                         "Codex CLI required")
+    def test_native_codex(self):
+        client = os.environ.get("CODEX_APP_RUNTIME_CLI_PATH") or shutil.which("codex")
+        commands = []
+        if os.name == "nt":
+            commands.append(["powershell.exe", "-NoProfile", "-File",
+                             SKILL / "tools/install-skill.ps1", "-Agents", "codex"])
+        if BASH:
+            commands.append([BASH, SKILL / "tools/install-skill.sh", "--agents", "codex"])
+        for command in commands:
+            with self.subTest(command=command), tempfile.TemporaryDirectory(prefix="plugin ") as tmp:
+                home = Path(tmp)
+                config = home / ".codex"
+                config.mkdir()
+                env = dict(os.environ, USERPROFILE=tmp, HOME=tmp, CODEX_HOME=str(config),
+                           CODEX_APP_RUNTIME_CLI_PATH=client, LOCALAPPDATA=str(home / "local"))
+                def execute(cmd):
+                    proc = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True, timeout=40)
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    return proc.stdout
+                execute(command)
+                execute(command)
+                result = json.loads(execute([client, "plugin", "list", "-m", "jiudown-tools", "--json"]))
+                plugin, = result["installed"]
+                self.assertEqual(plugin["pluginId"], "jiudown@jiudown-tools")
+                self.assertTrue(plugin["installed"] and plugin["enabled"])
+                root = Path(plugin["source"]["path"])
+                manifest = json.loads((root / ".codex-plugin/plugin.json").read_bytes())
+                self.assertEqual(manifest["interface"]["displayName"], "JiuDown")
+                skill = root / manifest["skills"]
+                self.assertTrue((skill / "SKILL.md").is_file())
+                self.assertTrue((skill / "scripts/runtime.json").is_file())
+                self.assertFalse((skill / "target").exists())
+                self.assertFalse((config / "skills/jiudown").exists())
+                self.assertFalse((home / ".dsh").exists())
 
     def matrix(self, script):
         for markers, expected, explicit in (

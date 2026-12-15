@@ -1,0 +1,28 @@
+{
+  "name": "jiudown",
+  "version": "0.2.2",
+  "description": "Read web pages, inspect resources and download selected files locally with JiuDown.",
+  "author": {
+    "name": "JiuDown"
+  },
+  "homepage": "https://github.com/SerialNumber9/JiuDown",
+  "repository": "https://github.com/SerialNumber9/JiuDown",
+  "license": "Apache-2.0",
+  "skills": "./jiudown/",
+  "interface": {
+    "displayName": "JiuDown",
+    "shortDescription": "读取网页、提取资源并下载选中的文件",
+    "longDescription": "使用本地 JiuDown 解析网页、图片、音视频和种子资源，确认选择后下载到本机。Windows x64 原生组件按需加载。",
+    "developerName": "JiuDown",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "列出这个网页上的可下载资源",
+      "帮我保存网页到本地",
+      "检查 JiuDown 下载组件的状态"
+    ]
+  }
+}

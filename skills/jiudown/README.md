@@ -2,14 +2,12 @@
 
 ## Codex and dsh on Windows x64
 
-Install this directory with your agent's skill installer and run
-`powershell -NoProfile -File scripts/jiudown.ps1 doctor` from it.
-Alternatively run `powershell -NoProfile -File tools/install-skill-fast.ps1`
-from this source directory. Pass only the caller's name with `-Agents codex`
-or `-Agents dsh`. With no target, installation stops unless one active agent
-can be identified. Existing agent directories are never used for detection.
-Use a multi-agent list only if explicitly requested. Existing installations
-with a different manifest are left intact. Move them aside before upgrading.
+For Codex, use the repository's plugin installation instructions
+or run `powershell -NoProfile -File tools/install-skill-fast.ps1 -Agents codex`
+from this directory in a checkout. The installer registers a compact local
+marketplace under `$CODEX_HOME/jiudown-marketplace` and installs the plugin
+through Codex CLI. Use `-SkillOnly` or `--skill-only` only for standalone use.
+For dsh pass `-Agents dsh`. Register only the requested agent.
 
 The launcher uses a shared versioned cache under `%LOCALAPPDATA%\JiuDown\skill`.
 The Skill CLI keeps configuration and records outside the versioned cache.

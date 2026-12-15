@@ -18,13 +18,19 @@
 
 [Agent 安装入口](SKILL.md)
 
-### Codex 与 dsh 快速安装（Windows x64）
+### Codex 原生插件
 
-直接告诉 Codex 或 dsh：
+在 Codex 中运行以下命令，随后在插件界面选择 JiuDown 来源。若列表仍显示旧内容，重新打开 Codex。插件内的技能名为 `jiudown:jiudown`，无需另装独立 Skill。
 
-> 请安装 https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown 到当前 Agent 的技能目录，并在该目录执行 `powershell -NoProfile -File scripts/jiudown.ps1 doctor`。无需本地编译。
+```sh
+codex plugin marketplace add https://github.com/SerialNumber9/JiuDown.git
+codex plugin add jiudown@jiudown-tools
+codex plugin list -m jiudown-tools --json
+```
 
-默认只给收到请求的 Agent 安装。已有仓库时，Codex 在仓库根目录执行以下命令。dsh 将参数中的 `codex` 换成 `dsh`。
+### Windows x64 本地安装
+
+已有仓库时，在根目录运行下方命令即可注册本地插件。dsh 用户将 `codex` 替换为 `dsh`。仅需旧版独立技能时加 `-SkillOnly`。
 
 ```powershell
 powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents codex

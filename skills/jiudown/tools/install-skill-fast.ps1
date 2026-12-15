@@ -2,6 +2,7 @@
 # Install the same small, self-contained skill directory for the caller unless explicit targets are supplied.
 param(
     [string[]] $Agents = @('auto'),
+    [switch] $SkillOnly,
     [switch] $Full
 )
 $ErrorActionPreference = 'Stop'
@@ -18,9 +19,33 @@ $homes = @{
     antigravity = Join-Path $env:USERPROFILE '.gemini/config'
 }
 $targets = @()
+$plugin = $false
+$repo = Split-Path -Parent (Split-Path -Parent $source)
+$market = Join-Path $codex 'jiudown-marketplace'
+$manifest = Join-Path $repo '.agents/plugins/marketplace.json'
+$descriptor = Join-Path $repo 'skills/.codex-plugin/plugin.json'
 foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
     if (!$homes.ContainsKey($agent)) { throw "Expected antigravity, codex or dsh, got $agent" }
     $dest = Join-Path $homes[$agent] 'skills\jiudown'
+    if ($agent -eq 'codex' -and !$SkillOnly) {
+        $client = $env:CODEX_APP_RUNTIME_CLI_PATH
+        if (!$client -or ![IO.File]::Exists($client)) {
+            $client = (Get-Command codex -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+        }
+        if (!$client -or !(Test-Path -LiteralPath $manifest) -or !(Test-Path -LiteralPath $descriptor)) {
+            throw 'Codex plugin installation requires the repository checkout and Codex CLI. For a standalone skill use -SkillOnly.'
+        }
+        $plugin = $true
+        $dest = Join-Path $market 'skills/jiudown'
+    }
+    if ($agent -eq 'codex' -and $plugin -and (Test-Path -LiteralPath $dest)) {
+        if ((Get-Item -LiteralPath $dest -Force).LinkType -or
+            !(Test-Path -LiteralPath "$market/skills/.codex-plugin/plugin.json")) {
+            throw "Unrecognized marketplace directory left intact: $dest"
+        }
+        $targets += $dest
+        continue
+    }
     if (Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue) {
         $current = Join-Path $dest 'scripts\runtime.json'
         if ((Get-Item -LiteralPath $dest -Force).LinkType -or
@@ -35,7 +60,7 @@ foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
 $manager = Join-Path $source 'scripts\runtime.ps1'
 # Register Antigravity even offline. Its wrapper fetches the core on first use.
 $cli = $null
-if ($Full -or ($Agents -join ',') -ne 'antigravity') { $cli = & $manager core }
+if ($Full -or ($Agents -join ',') -match 'dsh' -or ($SkillOnly -and ($Agents -join ',') -match 'codex')) { $cli = & $manager core }
 if ($Full) {
     foreach ($group in 'scrape','bt','media','project') { & $manager $group }
 }
@@ -52,10 +77,27 @@ foreach ($dest in $targets) {
         foreach ($name in 'static_cli.py','resource_types.py') {
             Copy-Item -LiteralPath (Join-Path $source "tools\scrape-worker\$name") -Destination $worker
         }
-        [IO.Directory]::Move($stage, $dest)
+        if ($plugin -and $dest -eq (Join-Path $market 'skills/jiudown') -and [IO.Directory]::Exists($dest)) {
+            Copy-Item -Path "$stage/*" -Destination $dest -Recurse -Force
+        } else {
+            [IO.Directory]::Move($stage, $dest)
+        }
         Write-Host "Installed: $dest"
     } finally {
         if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
     }
+}
+if ($plugin) {
+    # Keep the marketplace outside the checkout. Codex copies the whole plugin
+    # source, including any ignored Rust target/ or build data in a developer tree.
+    foreach ($item in @('.agents/plugins/marketplace.json','skills/.codex-plugin/plugin.json')) {
+        $path = Join-Path $market $item
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $path)) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $repo $item) -Destination $path -Force
+    }
+    & $client plugin marketplace add $market
+    if ($LASTEXITCODE) { throw 'Codex marketplace registration failed' }
+    & $client plugin add jiudown@jiudown-tools
+    if ($LASTEXITCODE) { throw 'Codex plugin installation failed' }
 }
 if ($cli) { Write-Host "Shared native core: $cli" }

@@ -21,7 +21,11 @@ Use `read` for page understanding, `fetch` when the page itself must be saved lo
 Automatic native installation requires Windows x64 and PowerShell 5.1 or later.
 Static fallback requires Python 3.9 or later.
 
-Install the GitHub path `skills/jiudown` only in the requesting agent's private
+Codex uses the native plugin `jiudown@jiudown-tools` by default. When loaded
+as `jiudown:jiudown`, use this SKILL.md's directory for all relative paths.
+Do not register a second standalone skill.
+
+For standalone installs, place `skills/jiudown` only in the requesting agent's private
 skills directory. Never register in a shared skills directory or for other
 agents unless the user explicitly asks. When calling an installer, pass
 your own name, e.g. Codex uses `-Agents codex` and dsh uses `-Agents dsh`.
@@ -102,7 +106,7 @@ Use a list or `all` only when the user explicitly requests those targets.
 | :--- | :--- | :--- |
 | **Antigravity** | `~/.gemini/config/skills/jiudown` | Global skill for Antigravity App and CLI. Reload the App if its list is stale. |
 | **Claude Code** | `~/.claude/skills/jiudown` | Native skill discovery; parse JSON stdout directly |
-| **Codex** | `~/.codex/skills/jiudown` | Native skill discovery; ideal for headless shell workflows |
+| **Codex** | `jiudown@jiudown-tools` | Native plugin. Use `-SkillOnly` for standalone discovery. |
 | **dsh** | `~/.dsh/skills/jiudown` | Same wrapper and JSON output as Codex |
 | **Cursor** | `~/.cursor/skills/jiudown` | Workspace/global skill discovery |
 | **Gemini CLI** | `~/.gemini/skills/jiudown` | Native Gemini CLI skill discovery |

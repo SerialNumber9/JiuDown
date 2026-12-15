@@ -4,10 +4,15 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="jiudown"
 FORCE=0
+SKILL_ONLY=0
 AGENTS="auto"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --skill-only)
+      SKILL_ONLY=1
+      shift
+      ;;
     --force|-f)
       FORCE=1
       shift
@@ -17,7 +22,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --help|-h)
-      echo "Usage: $0 [--agents auto|all|antigravity,claude,codex,dsh,cursor,gemini] [--force]"
+      echo "Usage: $0 [--agents auto|all|antigravity,claude,codex,dsh,cursor,gemini] [--force] [--skill-only]"
       exit 0
       ;;
     *)
@@ -99,6 +104,24 @@ for agent in "${SELECTED[@]}"; do
   destinations+=("$dest")
 done
 for dest in "${destinations[@]}"; do
+  if [[ "$dest" == "${CODEX_HOME:-$HOME/.codex}/skills/$NAME" && $SKILL_ONLY == 0 ]]; then
+    root="$(cd "$REPO/../.." && pwd)"
+    market="${CODEX_HOME:-$HOME/.codex}/jiudown-marketplace"
+    client="${CODEX_APP_RUNTIME_CLI_PATH:-codex}"
+    if ! command -v "$client" >/dev/null || [[ ! -f "$root/.agents/plugins/marketplace.json" || ! -f "$root/skills/.codex-plugin/plugin.json" ]]; then
+      echo "Codex plugin installation requires a checkout and Codex CLI. Use --skill-only for standalone mode." >&2
+      exit 1
+    fi
+    skill="$market/skills/jiudown"
+    mkdir -p "$market/.agents/plugins" "$market/skills/.codex-plugin" "$skill/tools/scrape-worker"
+    cp "$root/.agents/plugins/marketplace.json" "$market/.agents/plugins/"
+    cp "$root/skills/.codex-plugin/plugin.json" "$market/skills/.codex-plugin/"
+    cp -R "$REPO"/{SKILL.md,LICENSES.md,README.md,references,scripts} "$skill/"
+    cp "$REPO"/tools/scrape-worker/{static_cli.py,resource_types.py} "$skill/tools/scrape-worker/"
+    "$client" plugin marketplace add "$market"
+    "$client" plugin add jiudown@jiudown-tools
+    continue
+  fi
   if [[ "$dest" == "$HOME/.gemini/config/skills/$NAME" ]]; then
     if [[ -L "$dest" || -e "$dest" ]]; then
       if [[ ! -L "$dest" && -f "$dest/SKILL.md" ]] && cmp -s "$REPO/SKILL.md" "$dest/SKILL.md" && cmp -s "$REPO/scripts/runtime.json" "$dest/scripts/runtime.json"; then

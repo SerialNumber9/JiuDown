@@ -18,13 +18,19 @@ For agents installing JiuDown from GitHub, default to the [skill](skills/jiudown
 
 [Agent installation guide](SKILL.md)
 
-### Quick install for Codex and dsh (Windows x64)
+### Codex native plugin
 
-Ask either agent:
+Run these commands and select the JiuDown source in Plugins. Reopen Codex if the list is stale. The plugin provides `jiudown:jiudown`. Skip standalone skill installation.
 
-> Install https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown in this agent's skills directory. Run `powershell -NoProfile -File scripts/jiudown.ps1 doctor` there. Skip local builds.
+```sh
+codex plugin marketplace add https://github.com/SerialNumber9/JiuDown.git
+codex plugin add jiudown@jiudown-tools
+codex plugin list -m jiudown-tools --json
+```
 
-Install only for the agent receiving the request. From a checkout, Codex should use the command below. For dsh, replace `codex` with `dsh`.
+### Windows x64 local install
+
+From a checkout, register the local plugin with the command below. For dsh replace `codex` with `dsh`. Use `-SkillOnly` only for a standalone installation.
 
 ```powershell
 powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents codex
