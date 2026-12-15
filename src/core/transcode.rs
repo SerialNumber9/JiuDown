@@ -198,3 +198,32 @@ fn run_conversion(mut command: Command, target: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn video_remux_uses_zero_reencode_stream_copy() {
+        let link = Link::new("https://example.com/master.m3u8".to_owned(), 0);
+        let mut command = Command::new("ffmpeg");
+        output_codecs(&mut command, &link);
+        let args: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(args, vec!["-c", "copy"]);
+    }
+
+    #[test]
+    fn audio_extraction_sets_expected_encoder() {
+        let link = Link::new("https://example.com/master.m3u8".to_owned(), 2);
+        let mut command = Command::new("ffmpeg");
+        output_codecs(&mut command, &link);
+        let args: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(args, vec!["-vn", "-c:a", "libmp3lame", "-ac", "2"]);
+    }
+}
