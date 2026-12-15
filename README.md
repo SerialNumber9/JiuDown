@@ -16,6 +16,8 @@
 
 JiuDown provides native plugins for **Codex, Claude Code and DeepSeek Harness (dsh)**. Antigravity loads the same [Skill](skills/jiudown/SKILL.md) through its Skills & Rules list. You can also use the Rust CLI or the [Windows and Linux desktop app](https://github.com/SerialNumber9/JiuDown/releases) independently.
 
+**More room for conversation.** Alpha 4 cuts the full skill instructions from 2,366 to 339 tokens and loads detailed options on demand. When you only need a title and cover, `--preview` also reduces what the tool sends back to the model.
+
 > Try asking “List the video resolutions and subtitles on this page. Wait for me to choose before downloading.”
 
 ## Install for your agent
@@ -79,7 +81,12 @@ Without a target, the script requires one unambiguous session marker. Use `-Agen
 
 For other compatible agents, install only [skills/jiudown](skills/jiudown) in the requesting agent’s private skills directory. The root `SKILL.md` is the installation guide. For Codex, Claude Code or dsh, use `-SkillOnly` (PowerShell) or `--skill-only` (Bash) to skip plugin registration.
 
-## How many tokens does resource extraction save?
+## How much context do instructions and tool results use?
+
+- **When the skill loads**, the agent gets common operations first and consults the [command reference](skills/jiudown/references/commands.md) for detailed options as needed. Measured with `o200k_base`, the full Alpha 4 `SKILL.md` uses 2,027 fewer tokens than Alpha 3 (85.7%), even with full resource discovery. For integrations that load only the body, the count fell from 2,217 to 290 tokens.
+- **When a page returns**, `read --preview` skips the resource list if you only need the title and cover. For the ten matched pages in this retest, responses fell from 5,688 to 830 tokens, saving 4,858 tokens (85.4%).
+
+For example, assume Codex loads the full command’s instructions once and retains all ten results. The old instructions plus full results used 8,054 tokens. The shorter instructions plus previews used 1,169. **That leaves 6,885 more tokens** for conversation history, code and follow-up work. Opening reference files consumes additional context. Actual usage depends on how the client retains or compresses history.
 
 ### Title and cover only
 

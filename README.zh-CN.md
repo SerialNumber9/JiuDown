@@ -16,6 +16,8 @@
 
 JiuDown 为 **Codex、Claude Code 和 DeepSeek Harness（dsh）** 提供原生插件。Antigravity 通过 Skills & Rules 加载同一份 [Skill](skills/jiudown/SKILL.md)。你也可以单独使用 Rust 命令行工具或 [Windows / Linux 桌面版](https://github.com/SerialNumber9/JiuDown/releases)。
 
+**为对话留出更多上下文。** Alpha 4 将技能说明全文从 2,366 缩至 339 token，详细参数按需查阅。只需要标题和封面时，`--preview` 还能减少回传给模型的内容。
+
 > 试着对 Agent 说「列出这个网页上的视频清晰度和字幕，等我选好再下载。」
 
 ## 安装到当前 Agent
@@ -79,7 +81,12 @@ powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents 
 
 其他兼容的 Agent 只需将 [skills/jiudown](skills/jiudown) 安装到自身的技能目录。根目录的 `SKILL.md` 是安装指南。Codex、Claude Code 和 dsh 也可在运行安装脚本时加上 `-SkillOnly`（PowerShell）或 `--skill-only`（Bash），跳过插件注册。
 
-## 提取资源能省多少 token？
+## 技能说明和工具结果各占多少上下文？
+
+- **加载技能时**，Agent 先读取常用操作，遇到复杂参数再查[命令参考](skills/jiudown/references/commands.md)。按 `o200k_base` 计，Alpha 4 的 `SKILL.md` 全文比 Alpha 3 少 2,027 token（85.7%）。即使使用完整读取模式，这部分节省也依然存在。只加载正文的入口从 2,217 降至 290 token。
+- **读取网页后**，如果只需要标题和封面，`read --preview` 可以省去完整资源列表。本次复测的 10 个有效页面合计从 5,688 降至 830 token，少了 4,858 token（85.4%）。
+
+以 Codex 完整命令为例，假设技能说明只加载一次、10 页结果都保留在对话中，旧说明加完整结果占 8,054 token，新说明加预览结果占 1,169 token。**两项合计腾出 6,885 token**，可留给对话历史、代码和后续任务。按需查阅的参考文档会额外占用上下文。实际占用取决于客户端如何保留或压缩历史。
 
 ### 只取标题和封面
 
