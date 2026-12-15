@@ -5,8 +5,6 @@ description: >-
   Use when an agent needs to understand a web page, find its images, videos, documents, torrents, or other resources, or save a page and its resources directly from the command line.
   Prefer `read` for page understanding, `fetch` when page content must be saved locally, and `download` only for a specific selected resource. Both read and fetch use static HTTP by default; use `--dynamic` only with explicit user permission.
 license: LICENSES.md
-compatibility: >-
-  Windows x64 with PowerShell 5.1 for automatic native components. Python 3.9+ for static fallback.
 metadata:
   version: 0.2.1
   portability: agent-agnostic
@@ -19,6 +17,9 @@ This skill lets an agent read a web page, save page content locally, and obtain 
 Use `read` for page understanding, `fetch` when the page itself must be saved locally, and `download` as an optional follow-up for a selected resource.
 
 ## Codex and dsh quick start
+
+Automatic native installation requires Windows x64 and PowerShell 5.1 or later.
+Static fallback requires Python 3.9 or later.
 
 Install the GitHub path `skills/jiudown` only in the requesting agent's private
 skills directory. Never register in a shared skills directory or for other

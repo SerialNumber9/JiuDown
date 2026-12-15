@@ -16,6 +16,8 @@
 
 当用户要求从 GitHub 安装 JiuDown 时，Agent 默认安装 [Skill](skills/jiudown/SKILL.md)。用户明确要求桌面版时再安装桌面程序。
 
+[Agent 安装入口](SKILL.md)
+
 ### Codex 与 dsh 快速安装（Windows x64）
 
 直接告诉 Codex 或 dsh：

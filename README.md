@@ -16,6 +16,8 @@
 
 For agents installing JiuDown from GitHub, default to the [skill](skills/jiudown/SKILL.md) unless the user requests the desktop app.
 
+[Agent installation guide](SKILL.md)
+
 ### Quick install for Codex and dsh (Windows x64)
 
 Ask either agent:
