@@ -61,3 +61,9 @@ foreach ($agent in $selected) {
     Set-SkillJunction $dest $canonical
     Write-Host "[$agent] $dest -> $canonical"
 }
+
+$cli = Join-Path $repo 'jiudown-skill.exe'
+if (-not (Test-Path -LiteralPath $cli)) {
+    Write-Host 'No prebuilt jiudown-skill.exe in this source skill directory.'
+    Write-Host 'For the fast prebuilt install run tools\install-skill-fast.ps1, or build with: cargo build --locked --release (from this directory).'
+}

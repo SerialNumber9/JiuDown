@@ -9,6 +9,10 @@ The Git tree excludes native binaries. For Windows native mode build the CLI
 below and provide the [workers](references/components.md) in `bin/`.
 Building the Rust CLI alone does not install workers.
 
+## Fast install (dsh)
+
+Run `tools/install-skill-fast.ps1 -Agents dsh` to download the prebuilt skill bundle from GitHub Releases (`JiuDown-skill-windows-x64.zip`) and register it as `~/.dsh/skills/jiudown`. It needs no git clone, no Rust toolchain and no cargo build.
+
 ## Build locally
 
 ```bash

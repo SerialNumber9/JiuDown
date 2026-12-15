@@ -27,6 +27,16 @@
 
 静态模式支持读取网页、保存 HTML 和直链下载。动态渲染、视频处理和 BT 需要额外的原生组件。已通过 Codex 安装的用户无需再运行链接脚本。
 
+### dsh 快速安装（预构建技能包）
+
+从最新 GitHub Release 下载预构建技能包并注册给 dsh：一次下载加一次解压，不需要 Rust 工具链，也不需要 cargo 编译。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill-fast.ps1 -Agents dsh
+```
+
+加 `-Lite` 可下载体积减半的只读技能包（`JiuDown-skill-windows-x64-lite.zip`，仅静态 `read` / `fetch`）。
+
 ### 其他 Agent 或本地开发
 
 > ```powershell
