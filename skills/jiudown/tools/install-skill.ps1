@@ -18,7 +18,7 @@ if ($Agents.Count -eq 1 -and $Agents[0] -eq 'auto') {
 }
 
 $agentHomes = [ordered]@{
-    'antigravity' = Join-Path $env:USERPROFILE ".agents"
+    'antigravity' = Join-Path $env:USERPROFILE ".gemini\antigravity"
     'claude'      = Join-Path $env:USERPROFILE ".claude"
     'codex'       = Join-Path $env:USERPROFILE ".codex"
     'dsh'         = Join-Path $env:USERPROFILE ".dsh"
