@@ -20,6 +20,10 @@ fn arg_value(args: &[String], flag: &str) -> Option<String> {
         .cloned()
 }
 
+fn has_flag(args: &[String], flag: &str) -> bool {
+    args.iter().any(|a| a == flag)
+}
+
 fn positional(args: &[String]) -> Option<String> {
     let mut skip_next = false;
     for arg in args {
@@ -71,8 +75,8 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
     match command {
         "help" | "--help" | "-h" => Ok(json!({
             "binary": "jiudown-cli",
-            "commands": ["help", "doctor", "probe", "x-profile", "pixiv", "magnet-search", "get"],
-            "flags": ["--out <dir>", "--proxy <url>"],
+            "commands": ["help", "doctor", "read", "probe", "x-profile", "pixiv", "magnet-search", "get"],
+            "flags": ["--out <dir>", "--proxy <url>", "--dynamic"],
         })),
         "doctor" => {
             let (tx, _rx) = core::events();
@@ -107,10 +111,14 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             let manifest = magnet_search::discover(&url, &config)?;
             serde_json::to_value(manifest).map_err(|e| e.to_string())
         }
-        "probe" => {
+        "read" | "probe" => {
             let raw = positional(rest).ok_or_else(|| "URL or code is required".to_owned())?;
             let url = routing::first_url(&raw)
                 .ok_or_else(|| "no supported URL or catalog code found".to_owned())?;
+            config.web_scraping.enabled = true;
+            if has_flag(rest, "--dynamic") {
+                config.web_scraping.dynamic = true;
+            }
             let (tx, rx) = core::events();
             let engine = Core::new(tx, config);
             let link = Link::new(url, 0);
