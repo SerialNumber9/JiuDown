@@ -22,24 +22,24 @@
 
 > 请安装 https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown 到当前 Agent 的技能目录，并在该目录执行 `powershell -NoProfile -File scripts/jiudown.ps1 doctor`。无需本地编译。
 
-已有仓库时，在仓库根目录运行以下命令，同时安装到两个 Agent：
+默认只给收到请求的 Agent 安装。已有仓库时，Codex 在仓库根目录执行以下命令。dsh 将参数中的 `codex` 换成 `dsh`。
 
 ```powershell
-powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1
+powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents codex
 ```
 
-仅安装一个 Agent 时加 `-Agents codex` 或 `-Agents dsh`。两个入口共享约 2.5 MB 的原生核心和同一份组件缓存。首次使用网页抓取、BT、媒体处理或主项目 CLI 时自动下载对应组件，并按仓库清单校验 SHA-256。加 `-Full` 可一次预装全部组件，合计约 270 MB。
+省略参数时，仅在能唯一识别当前会话时安装。只有用户明确要求同时安装时才传 `-Agents codex,dsh`。两个入口共享约 2.5 MB 的原生核心和同一份组件缓存。首次使用网页抓取、BT、媒体处理或主项目 CLI 时自动下载对应组件，并按仓库清单校验 SHA-256。加 `-Full` 可一次预装全部组件，合计约 270 MB。
 
 `doctor` 返回 `native-lazy` 表示核心已就绪，`fully_installed` 表示所有组件均已落盘。Linux 和 macOS 继续使用已有本地 CLI 或 Python 3.9+ 静态模式。[安装和离线说明](skills/jiudown/README.md)
 
 ### 其他 Agent 或本地开发
 
 > ```powershell
-> # Windows（默认安装到全部主流 Agent，也可用 -Agents antigravity,claude,cursor 指定）
+> # Windows（仅指定当前 Agent，例如 -Agents claude）
 > powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
 > ```
 > ```bash
-> # Linux / macOS（默认安装到全部主流 Agent，也可用 --agents antigravity,claude,cursor 指定）
+> # Linux / macOS（仅指定当前 Agent，例如 --agents claude）
 > bash skills/jiudown/tools/install-skill.sh
 > ```
 > 面向普通用户的 **Windows / Linux 发行包** 请前往 [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases) 下载。

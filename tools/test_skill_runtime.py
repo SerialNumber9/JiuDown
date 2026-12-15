@@ -40,8 +40,8 @@ def check(home, assets, url):
             return result["data"]
 
     installer = SKILL / "tools/install-skill-fast.ps1"
-    run(installer)
-    run(installer)
+    run(installer, "-Agents", "codex,dsh")
+    run(installer, "-Agents", "codex,dsh")
     assert not list((cache / "bin").iterdir())
     assert run(codex, "doctor")["runtime"] == "native-lazy"
     page = run(dsh, "read", url)

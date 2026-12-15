@@ -20,7 +20,10 @@ Use `read` for page understanding, `fetch` when the page itself must be saved lo
 
 ## Codex and dsh quick start
 
-Install the GitHub path `skills/jiudown` in this agent's skills directory.
+Install the GitHub path `skills/jiudown` only in the requesting agent's private
+skills directory. Never register in a shared skills directory or for other
+agents unless the user explicitly asks. When calling an installer, pass
+your own name, e.g. Codex uses `-Agents codex` and dsh uses `-Agents dsh`.
 From that directory use `powershell -NoProfile -File scripts/jiudown.ps1`
 as CLI on Windows x64 or `bash scripts/jiudown.sh` on Unix. Run `CLI doctor`
 once. Prefer the wrapper over calling an executable directly. No local build,
@@ -89,14 +92,13 @@ CLI magnet-search "ABC-123"
 
 ## Supported AI Agents & Install Paths
 
-From a checkout, `tools/install-skill-fast.ps1 -Agents codex,dsh` registers
-both Windows agents. Skip this step when the agent already installed this directory.
-
-**From source:** run `tools/install-skill.ps1` (Windows) or `tools/install-skill.sh` (Linux/macOS) to register this skill for all or selected agents (`--agents all|antigravity,claude,codex,dsh,cursor,gemini`):
+Skip registration if this directory was installed by the agent.
+Otherwise use `tools/install-skill.ps1 -Agents NAME` (Windows) or
+`bash tools/install-skill.sh --agents NAME` (Unix) with the calling agent's name.
+Use a list or `all` only when the user explicitly requests those targets.
 
 | Agent | Skill Discovery Path | Notes |
 | :--- | :--- | :--- |
-| **Canonical (`.agents`)** | `~/.agents/skills/jiudown` | Shared base symlink/junction target |
 | **Antigravity** | `~/.gemini/antigravity/skills/jiudown` | Native skill auto-discovery; invoke `jiudown-cli` via shell tool |
 | **Claude Code** | `~/.claude/skills/jiudown` | Native skill discovery; parse JSON stdout directly |
 | **Codex** | `~/.codex/skills/jiudown` | Native skill discovery; ideal for headless shell workflows |

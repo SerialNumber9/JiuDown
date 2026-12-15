@@ -1,11 +1,16 @@
 #requires -Version 5.1
-# Install the same small, self-contained skill directory for both agents.
+# Install the same small, self-contained skill directory for the caller unless explicit targets are supplied.
 param(
-    [string[]] $Agents = @('codex','dsh'),
+    [string[]] $Agents = @('auto'),
     [switch] $Full
 )
 $ErrorActionPreference = 'Stop'
 $source = Split-Path -Parent $PSScriptRoot
+if ($Agents.Count -eq 1 -and $Agents[0] -eq 'auto') {
+    . (Join-Path $PSScriptRoot 'resolve-agent.ps1')
+    $Agents = @(Get-JiuDownCaller)
+}
+if (!$Agents.Count) { throw 'Missing agent target' }
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
 $homes = @{ codex = $codex; dsh = (Join-Path $env:USERPROFILE '.dsh') }
 $targets = @()

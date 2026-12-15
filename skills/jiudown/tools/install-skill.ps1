@@ -12,7 +12,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $repo 'SKILL.md'))) {
     throw "Not a skill directory: $repo"
 }
 
-$canonical = Join-Path $env:USERPROFILE ".agents\skills\$name"
+if ($Agents.Count -eq 1 -and $Agents[0] -eq 'auto') {
+    . (Join-Path $PSScriptRoot 'resolve-agent.ps1')
+    $Agents = @(Get-JiuDownCaller)
+}
 
 $agentHomes = [ordered]@{
     'antigravity' = Join-Path $env:USERPROFILE ".gemini\antigravity"
@@ -23,6 +26,7 @@ $agentHomes = [ordered]@{
     'gemini'      = Join-Path $env:USERPROFILE ".gemini"
 }
 
+if ($env:CODEX_HOME) { $agentHomes['codex'] = $env:CODEX_HOME }
 $agentTargets = [ordered]@{}
 foreach ($k in $agentHomes.Keys) {
     $agentTargets[$k] = Join-Path $agentHomes[$k] "skills\$name"
@@ -32,15 +36,8 @@ $selected = @()
 foreach ($entry in $Agents) {
     foreach ($part in ($entry -split ',')) {
         $key = $part.Trim().ToLowerInvariant()
-        if ($key -eq 'auto') {
-            foreach ($k in $agentHomes.Keys) {
-                if ((Test-Path -LiteralPath $agentHomes[$k]) -and ($selected -notcontains $k)) {
-                    $selected += $k
-                }
-            }
-        } elseif ($key -eq 'all') {
+        if ($key -eq 'all' -and $Agents.Count -eq 1 -and $entry -eq 'all') {
             $selected = @($agentTargets.Keys)
-            break
         } elseif ($agentTargets.Contains($key)) {
             if ($selected -notcontains $key) { $selected += $key }
         } elseif ($key) {
@@ -48,6 +45,8 @@ foreach ($entry in $Agents) {
         }
     }
 }
+
+if (!$selected.Count) { throw 'Missing agent target' }
 
 # Explicit Codex/dsh installs share the release runtime and never replace a shared link.
 if ($selected.Count -and !($selected | Where-Object { $_ -notin 'codex','dsh' })) {
@@ -70,11 +69,8 @@ function Set-SkillJunction([string] $linkPath, [string] $targetPath) {
     New-Item -ItemType Junction -Path $linkPath -Target $targetPath | Out-Null
 }
 
-Set-SkillJunction $canonical $repo
-Write-Host "Canonical skill: $canonical -> $repo"
-
 foreach ($agent in $selected) {
     $dest = $agentTargets[$agent]
-    Set-SkillJunction $dest $canonical
-    Write-Host "[$agent] $dest -> $canonical"
+    Set-SkillJunction $dest $repo
+    Write-Host "[$agent] $dest -> $repo"
 }

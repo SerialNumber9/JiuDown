@@ -22,24 +22,24 @@ Ask either agent:
 
 > Install https://github.com/SerialNumber9/JiuDown/tree/main/skills/jiudown in this agent's skills directory. Run `powershell -NoProfile -File scripts/jiudown.ps1 doctor` there. Skip local builds.
 
-From a checkout, install both agents with one command:
+Install only for the agent receiving the request. From a checkout, Codex should use the command below. For dsh, replace `codex` with `dsh`.
 
 ```powershell
-powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1
+powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents codex
 ```
 
-Append `-Agents codex` or `-Agents dsh` for a single agent. Both share a ~2.5 MB core. Scraping, BT, media tools and the project CLI download on demand with pinned SHA-256 checks. Use `-Full` to prefetch all components (~270 MB total).
+Without a target, the script requires one unambiguous session marker. Use `-Agents codex,dsh` only on explicit request. Both share a ~2.5 MB core. Scraping, BT, media tools and the project CLI download on demand with pinned SHA-256 checks. Use `-Full` to prefetch all components (~270 MB total).
 
 `doctor` reports `native-lazy` when the core is ready and `fully_installed` when all components are present. Linux and macOS use an existing local CLI or Python 3.9+ static mode. [Installation and offline use](skills/jiudown/README.md)
 
 ### Other agents or local development
 
 > ```powershell
-> # Windows (install for all supported agents, or specify -Agents antigravity,claude,cursor)
+> # Windows (specify only the calling agent, e.g. -Agents claude)
 > powershell -ExecutionPolicy Bypass -File skills/jiudown/tools/install-skill.ps1
 > ```
 > ```bash
-> # Linux / macOS (install for all supported agents, or specify --agents antigravity,claude,cursor)
+> # Linux / macOS (specify only the calling agent, e.g. --agents claude)
 > bash skills/jiudown/tools/install-skill.sh
 > ```
 > Prebuilt **Windows & Linux** binaries are distributed in [GitHub Releases](https://github.com/SerialNumber9/JiuDown/releases).

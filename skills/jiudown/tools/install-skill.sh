@@ -3,7 +3,6 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="jiudown"
-CANONICAL="${HOME}/.agents/skills/${NAME}"
 FORCE=0
 AGENTS="auto"
 
@@ -14,11 +13,11 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --agents|-a)
-      AGENTS="${2:-all}"
+      AGENTS="${2:?--agents requires a target}"
       shift 2
       ;;
     --help|-h)
-      echo "Usage: $0 [--agents all|antigravity,claude,codex,dsh,cursor,gemini] [--force]"
+      echo "Usage: $0 [--agents auto|all|antigravity,claude,codex,dsh,cursor,gemini] [--force]"
       exit 0
       ;;
     *)
@@ -50,23 +49,25 @@ link_skill() {
   ln -s "$target_path" "$link_path"
 }
 
-link_skill "$CANONICAL" "$REPO"
-echo "Canonical skill: $CANONICAL -> $REPO"
-
 if [[ "$AGENTS" == "auto" ]]; then
   SELECTED=()
-  [[ -d "${HOME}/.gemini/antigravity" ]] && SELECTED+=(antigravity)
-  [[ -d "${HOME}/.claude" ]] && SELECTED+=(claude)
-  [[ -d "${HOME}/.codex" ]] && SELECTED+=(codex)
-  [[ -d "${HOME}/.dsh" ]] && SELECTED+=(dsh)
-  [[ -d "${HOME}/.cursor" ]] && SELECTED+=(cursor)
-  [[ -d "${HOME}/.gemini" ]] && SELECTED+=(gemini)
+  [[ -n "${CODEX_THREAD_ID:-}${CODEX_SESSION_ID:-}" ]] && SELECTED+=(codex)
+  [[ -n "${DSH_SESSION_ID:-}${DSH_THREAD_ID:-}" ]] && SELECTED+=(dsh)
+  [[ -n "${CLAUDECODE:-}${CLAUDE_CODE_SESSION_ID:-}" ]] && SELECTED+=(claude)
+  [[ -n "${CURSOR_AGENT:-}${CURSOR_TRACE_ID:-}" ]] && SELECTED+=(cursor)
+  [[ -n "${GEMINI_CLI:-}${GEMINI_SESSION_ID:-}" ]] && SELECTED+=(gemini)
+  [[ -n "${ANTIGRAVITY_SESSION_ID:-}" ]] && SELECTED+=(antigravity)
+  if (( ${#SELECTED[@]} != 1 )); then
+    echo "Cannot identify a single calling agent. Pass --agents with its name." >&2
+    exit 1
+  fi
 elif [[ "$AGENTS" == "all" ]]; then
   SELECTED=(antigravity claude codex dsh cursor gemini)
 else
   IFS=',' read -r -a SELECTED <<< "$AGENTS"
 fi
 
+destinations=()
 for agent in "${SELECTED[@]}"; do
   case "$agent" in
     antigravity)
@@ -76,7 +77,7 @@ for agent in "${SELECTED[@]}"; do
       dest="${HOME}/.claude/skills/${NAME}"
       ;;
     codex)
-      dest="${HOME}/.codex/skills/${NAME}"
+      dest="${CODEX_HOME:-$HOME/.codex}/skills/${NAME}"
       ;;
     dsh)
       dest="${HOME}/.dsh/skills/${NAME}"
@@ -95,6 +96,9 @@ for agent in "${SELECTED[@]}"; do
       exit 1
       ;;
   esac
-  link_skill "$dest" "$CANONICAL"
-  echo "[$agent] $dest -> $CANONICAL"
+  destinations+=("$dest")
+done
+for dest in "${destinations[@]}"; do
+  link_skill "$dest" "$REPO"
+  echo "$dest -> $REPO"
 done
