@@ -207,22 +207,17 @@ pub fn empty_patch() -> TaskPatch {
 }
 
 fn client(config: &Config, redirects: bool) -> Result<reqwest::blocking::Client, String> {
-    let mut builder = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(120))
-        .redirect(if redirects {
-            reqwest::redirect::Policy::limited(10)
-        } else {
-            reqwest::redirect::Policy::none()
-        })
-        .user_agent(BOT_UA)
-        .cookie_store(true);
-    if config.proxy.is_empty() {
-        builder = builder.no_proxy();
-    } else {
-        builder =
-            builder.proxy(reqwest::Proxy::all(&config.proxy).map_err(|error| error.to_string())?);
-    }
-    builder.build().map_err(|error| error.to_string())
+    crate::http_pool::build_client(
+        config,
+        &crate::http_pool::HttpClientOptions {
+            timeout: Duration::from_secs(120),
+            max_redirects: if redirects { 10 } else { 0 },
+            referer: true,
+            cookie_store: true,
+            user_agent: Some(BOT_UA),
+            ..Default::default()
+        },
+    )
 }
 
 fn friendly(error: String) -> String {

@@ -5,6 +5,7 @@ pub mod core;
 pub mod dynamic_page;
 pub mod home_messages;
 pub mod http_asset;
+pub mod http_pool;
 pub mod magnet_search;
 pub mod matroska;
 pub mod model;

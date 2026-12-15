@@ -1,11 +1,18 @@
 use super::{BOT_UA, Event, MOBILE_UA, Resolved, TaskPatch, client, empty_patch};
-use crate::model::{Config, Level, Link};
+use crate::{
+    http_pool::{AimdConfig, AimdController, HttpClientOptions, is_throttle_error, shared_client},
+    model::{Config, Level, Link},
+};
 use serde_json::Value;
 use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
-    sync::mpsc::Sender,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc::Sender,
+    },
     thread,
     time::Duration,
 };
@@ -240,67 +247,157 @@ pub(super) fn download_note(
 ) -> Result<PathBuf, String> {
     let out_dir = Path::new(&config.download_dir).join(safe_name(&link.title));
     fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
-    let http = client(config, true)?;
-    let width = link.images.len().to_string().len().max(2);
-    for (index, candidates) in link.images.iter().enumerate() {
-        let staged = out_dir.join(format!("{:0width$}.part", index + 1, width = width));
-        let mut saved = false;
-        for round in 0..3 {
-            if round > 0 {
-                thread::sleep(Duration::from_millis(800 * round as u64));
-            }
-            for candidate in candidates {
-                if let Ok(bytes) = fetch_image(&http, candidate) {
-                    fs::write(&staged, &bytes).map_err(|error| error.to_string())?;
-                    let extension = image_ext(&bytes, candidate);
-                    fs::rename(
-                        &staged,
-                        out_dir.join(format!(
-                            "{:0width$}.{}",
-                            index + 1,
-                            extension,
-                            width = width
-                        )),
-                    )
-                    .map_err(|error| error.to_string())?;
-                    saved = true;
-                    break;
+    let total = link.images.len();
+    if total == 0 {
+        return Ok(out_dir);
+    }
+
+    let http = shared_client(
+        config,
+        HttpClientOptions {
+            timeout: Duration::from_secs(120),
+            max_redirects: 10,
+            referer: true,
+            cookie_store: false,
+            user_agent: Some(BOT_UA),
+            ..Default::default()
+        },
+    )?;
+    let width = total.to_string().len().max(2);
+    let controller = AimdController::new(AimdConfig {
+        min_concurrency: 1,
+        max_concurrency: total.min(8).max(1),
+        initial_concurrency: total.min(4).max(1),
+        ..Default::default()
+    });
+    let completed = AtomicUsize::new(0);
+    let aborted = AtomicBool::new(false);
+    let first_error: Mutex<Option<String>> = Mutex::new(None);
+    let next_index = AtomicUsize::new(0);
+    let worker_count = total.min(8).max(1);
+
+    thread::scope(|scope| {
+        for _ in 0..worker_count {
+            let http = &http;
+            let out_dir = &out_dir;
+            let controller = &controller;
+            let completed = &completed;
+            let aborted = &aborted;
+            let first_error = &first_error;
+            let next_index = &next_index;
+            scope.spawn(move || {
+                while !aborted.load(Ordering::Relaxed) {
+                    let index = next_index.fetch_add(1, Ordering::Relaxed);
+                    if index >= total {
+                        break;
+                    }
+                    let candidates = &link.images[index];
+                    let staged =
+                        out_dir.join(format!("{:0width$}.part", index + 1, width = width));
+                    let mut saved = false;
+                    let mut io_error: Option<String> = None;
+
+                    for round in 0..3 {
+                        if aborted.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        if round > 0 {
+                            thread::sleep(Duration::from_millis(800 * round as u64));
+                        }
+                        for candidate in candidates {
+                            if aborted.load(Ordering::Relaxed) {
+                                break;
+                            }
+                            let _permit = controller.acquire();
+                            match fetch_image(http, candidate) {
+                                Ok(bytes) => {
+                                    controller.on_success();
+                                    let extension = image_ext(&bytes, candidate);
+                                    if let Err(error) = fs::write(&staged, &bytes)
+                                        .and_then(|()| {
+                                            fs::rename(
+                                                &staged,
+                                                out_dir.join(format!(
+                                                    "{:0width$}.{}",
+                                                    index + 1,
+                                                    extension,
+                                                    width = width
+                                                )),
+                                            )
+                                        })
+                                    {
+                                        io_error = Some(error.to_string());
+                                        break;
+                                    }
+                                    saved = true;
+                                    break;
+                                }
+                                Err(error) => {
+                                    if error.throttled {
+                                        let _ = controller.on_throttle();
+                                    }
+                                }
+                            }
+                        }
+                        if saved || io_error.is_some() {
+                            break;
+                        }
+                    }
+
+                    if !saved {
+                        let _ = fs::remove_file(&staged);
+                        if !aborted.swap(true, Ordering::SeqCst) {
+                            let message = io_error
+                                .unwrap_or_else(|| format!("第 {}/{} 张失败", index + 1, total));
+                            if let Ok(mut guard) = first_error.lock() {
+                                *guard = Some(message);
+                            }
+                        }
+                        break;
+                    }
+
+                    let done = completed.fetch_add(1, Ordering::SeqCst) + 1;
+                    let _ = tx.send(Event::Progress(
+                        id.to_owned(),
+                        TaskPatch {
+                            progress: Some(done as f32 / total as f32),
+                            size: Some(format!("{done}/{total}")),
+                            ..empty_patch()
+                        },
+                    ));
                 }
-            }
-            if saved {
-                break;
-            }
+            });
         }
-        if !saved {
-            let _ = fs::remove_file(&staged);
-            return Err(format!("第 {}/{} 张失败", index + 1, link.images.len()));
-        }
-        let _ = tx.send(Event::Progress(
-            id.to_owned(),
-            TaskPatch {
-                progress: Some((index + 1) as f32 / link.images.len() as f32),
-                size: Some(format!("{}/{}", index + 1, link.images.len())),
-                ..empty_patch()
-            },
-        ));
+    });
+
+    if let Some(error) = first_error
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    {
+        return Err(error);
     }
     Ok(out_dir)
 }
 
-fn fetch_image(http: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, String> {
+struct ImageFetchError {
+    throttled: bool,
+}
+
+fn fetch_image(http: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, ImageFetchError> {
     let mut response = http
         .get(url)
         .header("Referer", "https://www.douyin.com/")
         .send()
-        .map_err(|error| error.to_string())?
-        .error_for_status()
-        .map_err(|error| error.to_string())?;
+        .and_then(reqwest::blocking::Response::error_for_status)
+        .map_err(|error| ImageFetchError {
+            throttled: is_throttle_error(&error),
+        })?;
     let mut bytes = Vec::new();
     response
         .read_to_end(&mut bytes)
-        .map_err(|error| error.to_string())?;
+        .map_err(|_| ImageFetchError { throttled: false })?;
     if image_ext(&bytes, url) == "bin" || bytes.len() < 1024 {
-        return Err("图片不完整".to_owned());
+        return Err(ImageFetchError { throttled: false });
     }
     Ok(bytes)
 }
