@@ -126,30 +126,174 @@ fn safe_folder_name(title: &str, username: &str) -> String {
     }
 }
 
+pub fn storage_protection() -> &'static str {
+    #[cfg(windows)]
+    {
+        "dpapi"
+    }
+    #[cfg(not(windows))]
+    {
+        "file-0600"
+    }
+}
+
 pub fn saved_cookie_path() -> std::path::PathBuf {
+    #[cfg(windows)]
+    {
+        paths::data().join("x-cookies.dpapi")
+    }
+    #[cfg(not(windows))]
+    {
+        paths::data().join("x-cookies.txt")
+    }
+}
+
+fn legacy_plaintext_cookie_path() -> std::path::PathBuf {
     paths::data().join("x-cookies.txt")
+}
+
+#[cfg(windows)]
+fn protect_bytes(plain: &[u8]) -> Result<Vec<u8>, String> {
+    use windows::Win32::Foundation::LocalFree;
+    use windows::Win32::Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData,
+    };
+
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: plain.len() as u32,
+        pbData: plain.as_ptr() as *mut u8,
+    };
+    let mut output = CRYPT_INTEGER_BLOB::default();
+    unsafe {
+        CryptProtectData(
+            &input,
+            None,
+            None,
+            None,
+            None,
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut output,
+        )
+        .map_err(|e| format!("DPAPI 加密失败：{e}"))?;
+        let slice = std::slice::from_raw_parts(output.pbData, output.cbData as usize);
+        let result = slice.to_vec();
+        let _ = LocalFree(Some(windows::Win32::Foundation::HLOCAL(output.pbData as _)));
+        Ok(result)
+    }
+}
+
+#[cfg(windows)]
+fn unprotect_bytes(cipher: &[u8]) -> Result<Vec<u8>, String> {
+    use windows::Win32::Foundation::LocalFree;
+    use windows::Win32::Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData,
+    };
+
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: cipher.len() as u32,
+        pbData: cipher.as_ptr() as *mut u8,
+    };
+    let mut output = CRYPT_INTEGER_BLOB::default();
+    unsafe {
+        CryptUnprotectData(
+            &input,
+            None,
+            None,
+            None,
+            None,
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut output,
+        )
+        .map_err(|e| format!("DPAPI 解密失败：{e}"))?;
+        let slice = std::slice::from_raw_parts(output.pbData, output.cbData as usize);
+        let result = slice.to_vec();
+        let _ = LocalFree(Some(windows::Win32::Foundation::HLOCAL(output.pbData as _)));
+        Ok(result)
+    }
+}
+
+fn write_protected_cookies(netscape_text: &str) -> Result<(), String> {
+    let path = saved_cookie_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    #[cfg(windows)]
+    {
+        let encrypted = protect_bytes(netscape_text.as_bytes())?;
+        std::fs::write(&path, encrypted).map_err(|e| e.to_string())?;
+        // Remove any legacy plaintext file if present; fail loudly if removal fails
+        let legacy = legacy_plaintext_cookie_path();
+        if legacy != path && legacy.exists() {
+            std::fs::remove_file(&legacy)
+                .map_err(|e| format!("已写入加密凭据，但清理旧明文文件 {} 失败：{e}", legacy.display()))?;
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&path)
+            .map_err(|e| e.to_string())?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| format!("设置凭据文件 0600 权限失败：{e}"))?;
+        file.write_all(netscape_text.as_bytes())
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+}
+
+fn read_protected_cookies() -> Option<String> {
+    let path = saved_cookie_path();
+    #[cfg(windows)]
+    {
+        if let Ok(bytes) = std::fs::read(&path) {
+            if let Ok(plain) = unprotect_bytes(&bytes) {
+                return String::from_utf8(plain).ok();
+            }
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::read_to_string(&path).ok()
+    }
+}
+
+pub fn clear_saved_x_cookies() -> Result<bool, String> {
+    let mut removed = false;
+    let primary = saved_cookie_path();
+    if primary.exists() {
+        std::fs::remove_file(&primary)
+            .map_err(|e| format!("删除凭据文件 {} 失败：{e}", primary.display()))?;
+        removed = true;
+    }
+    let legacy = legacy_plaintext_cookie_path();
+    if legacy != primary && legacy.exists() {
+        std::fs::remove_file(&legacy)
+            .map_err(|e| format!("删除旧明文凭据文件 {} 失败：{e}", legacy.display()))?;
+        removed = true;
+    }
+    Ok(removed)
 }
 
 pub fn x_cookie_status() -> (bool, bool, std::path::PathBuf) {
     let path = saved_cookie_path();
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let text = read_protected_cookies().unwrap_or_default();
     let cookies = parse_x_cookies_text(&text);
     let has_auth = cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty());
     let has_ct0 = cookies.iter().any(|c| c.name == "ct0" && !c.value.is_empty());
     (has_auth, has_ct0, path)
 }
 
-pub fn import_x_cookies_from_text(text: &str) -> Result<usize, String> {
-    let cookies = parse_x_cookies_text(text);
-    if !cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
-        return Err("未在提供的 Cookie 中找到有效的 auth_token（请导出 x.com 的 Netscape cookies.txt 或粘贴包含 auth_token 的 Cookie 头）".to_owned());
-    }
-    let path = saved_cookie_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
+fn format_netscape_cookies(cookies: &[BrowserCookie]) -> String {
     let mut lines = vec!["# Netscape HTTP Cookie File".to_owned()];
-    for c in &cookies {
+    for c in cookies {
         let domain = if c.domain.is_empty() { ".x.com" } else { c.domain.as_str() };
         let include_sub = if domain.starts_with('.') { "TRUE" } else { "FALSE" };
         let path_str = if c.path.is_empty() { "/" } else { c.path.as_str() };
@@ -157,8 +301,181 @@ pub fn import_x_cookies_from_text(text: &str) -> Result<usize, String> {
         let expires = if c.expires > 0.0 { c.expires as i64 } else { 0 };
         lines.push(format!("{domain}\t{include_sub}\t{path_str}\t{secure}\t{expires}\t{}\t{}", c.name, c.value));
     }
-    std::fs::write(&path, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    lines.join("\n") + "\n"
+}
+
+pub fn import_x_cookies_from_text(text: &str) -> Result<usize, String> {
+    let cookies = parse_x_cookies_text(text);
+    if !cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
+        return Err("未在提供的 Cookie 中找到有效的 auth_token（请提供包含 auth_token 的 X 登录凭据）".to_owned());
+    }
+    write_protected_cookies(&format_netscape_cookies(&cookies))?;
     Ok(cookies.len())
+}
+
+fn is_allowed_bridge_origin(origin: &str) -> bool {
+    let trimmed = origin.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let rest = trimmed
+        .strip_prefix("chrome-extension://")
+        .or_else(|| trimmed.strip_prefix("extension://"));
+    let Some(host) = rest else {
+        return false;
+    };
+    !host.is_empty() && !host.contains('/') && !host.contains('\r') && !host.contains('\n')
+}
+
+pub fn listen_x_auth_bridge(
+    port: u16,
+    expected_token: &str,
+    timeout_secs: u64,
+) -> Result<usize, String> {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::Instant;
+
+    let expected_token = expected_token.trim();
+    if expected_token.len() < 8 {
+        return Err("安全要求：必须提供至少 8 位的一次性配对 Token".to_owned());
+    }
+
+    let listener = TcpListener::bind(("127.0.0.1", port))
+        .map_err(|e| format!("无法监听 127.0.0.1:{port}：{e}"))?;
+    listener
+        .set_nonblocking(true)
+        .map_err(|e| format!("设置非阻塞监听失败：{e}"))?;
+
+    let deadline = Instant::now() + Duration::from_secs(timeout_secs.max(5));
+    while Instant::now() < deadline {
+        match listener.accept() {
+            Ok((mut stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                let mut raw = Vec::new();
+                let mut buf = [0u8; 4096];
+                let mut header_end = None;
+                let mut content_length = 0usize;
+                loop {
+                    match stream.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => {
+                            raw.extend_from_slice(&buf[..n]);
+                            if header_end.is_none() {
+                                if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                                    header_end = Some(pos + 4);
+                                    let head = String::from_utf8_lossy(&raw[..pos]);
+                                    for line in head.lines().skip(1) {
+                                        if let Some((k, v)) = line.split_once(':') {
+                                            if k.trim().eq_ignore_ascii_case("content-length") {
+                                                content_length = v.trim().parse().unwrap_or(0);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if let Some(end) = header_end {
+                                if raw.len() >= end + content_length {
+                                    break;
+                                }
+                            }
+                            if raw.len() > 2 * 1024 * 1024 {
+                                break;
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+
+                let Some(end) = header_end else {
+                    continue;
+                };
+                let head_str = String::from_utf8_lossy(&raw[..end - 4]);
+                let first_line = head_str.lines().next().unwrap_or("");
+
+                let mut origin_header: Option<&str> = None;
+                let mut provided_token = "";
+                for line in head_str.lines().skip(1) {
+                    if let Some((k, v)) = line.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("origin") {
+                            origin_header = Some(v.trim());
+                        } else if k.trim().eq_ignore_ascii_case("x-jiudown-token") {
+                            provided_token = v.trim();
+                        }
+                    }
+                }
+
+                // Strictly require a browser extension Origin; reject missing or web origins
+                let cors_header = match origin_header {
+                    Some(origin) if is_allowed_bridge_origin(origin) => format!(
+                        "Access-Control-Allow-Origin: {origin}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, X-JiuDown-Token\r\nConnection: close\r\n"
+                    ),
+                    _ => {
+                        let msg = "Forbidden origin (browser extension origin required)";
+                        let resp = format!(
+                            "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{msg}",
+                            msg.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                        continue;
+                    }
+                };
+
+                if first_line.starts_with("OPTIONS ") {
+                    let resp = format!("HTTP/1.1 204 No Content\r\n{cors_header}\r\n");
+                    let _ = stream.write_all(resp.as_bytes());
+                    continue;
+                }
+                if !first_line.starts_with("POST /x-auth") {
+                    let resp = format!(
+                        "HTTP/1.1 404 Not Found\r\n{cors_header}Content-Length: 9\r\n\r\nNot Found"
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                    continue;
+                }
+
+                if provided_token != expected_token {
+                    let msg = "Invalid X-JiuDown-Token";
+                    let resp = format!(
+                        "HTTP/1.1 403 Forbidden\r\n{cors_header}Content-Length: {}\r\n\r\n{msg}",
+                        msg.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                    continue;
+                }
+
+                let body_bytes = &raw[end..raw.len().min(end + content_length)];
+                let body = String::from_utf8_lossy(body_bytes);
+                match import_x_cookies_from_text(&body) {
+                    Ok(count) => {
+                        let protection = storage_protection();
+                        let msg = format!(
+                            "{{\"ok\":true,\"imported\":{count},\"storage\":\"{protection}\"}}"
+                        );
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\n{cors_header}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{msg}",
+                            msg.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                        return Ok(count);
+                    }
+                    Err(err) => {
+                        let resp = format!(
+                            "HTTP/1.1 400 Bad Request\r\n{cors_header}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\n\r\n{err}",
+                            err.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                    }
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            Err(err) => return Err(format!("本地接收监听出错：{err}")),
+        }
+    }
+    Err(format!("等待浏览器插件同步超时（{timeout_secs} 秒）"))
 }
 
 pub fn import_x_cookies_from_browser(ytdlp: &Path, config: &Config) -> Result<usize, String> {
@@ -168,24 +485,11 @@ pub fn import_x_cookies_from_browser(ytdlp: &Path, config: &Config) -> Result<us
     let cookies = extract_x_cookies(ytdlp, config)?;
     if !cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
         return Err(format!(
-            "未能从 {} 读取到有效的 X auth_token（Windows 上 Edge/Chrome 运行中可能锁定 Cookie 数据库；可关闭浏览器后重试，或使用 --cookies / --header 导入）",
+            "未能从 {} 读取到有效的 X auth_token（Windows 上 Edge/Chrome 受 App-Bound Encryption 保护，请使用浏览器扩展 JiuDown Cookie Bridge 授权同步）",
             config.cookie_browser
         ));
     }
-    let mut lines = vec!["# Netscape HTTP Cookie File".to_owned()];
-    for c in &cookies {
-        let domain = if c.domain.is_empty() { ".x.com" } else { c.domain.as_str() };
-        let include_sub = if domain.starts_with('.') { "TRUE" } else { "FALSE" };
-        let path_str = if c.path.is_empty() { "/" } else { c.path.as_str() };
-        let secure = if c.secure { "TRUE" } else { "FALSE" };
-        let expires = if c.expires > 0.0 { c.expires as i64 } else { 0 };
-        lines.push(format!("{domain}\t{include_sub}\t{path_str}\t{secure}\t{expires}\t{}\t{}", c.name, c.value));
-    }
-    let path = saved_cookie_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(&path, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    write_protected_cookies(&format_netscape_cookies(&cookies))?;
     Ok(cookies.len())
 }
 
@@ -201,8 +505,8 @@ fn load_x_cookies(ytdlp: &Path, config: &Config) -> Vec<BrowserCookie> {
             }
         }
     }
-    // 2. Saved imported cookie file in data dir
-    if let Ok(content) = std::fs::read_to_string(saved_cookie_path()) {
+    // 2. Saved OS-protected cookie file in data dir
+    if let Some(content) = read_protected_cookies() {
         let cookies = parse_x_cookies_text(&content);
         if cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
             return cookies;
@@ -695,6 +999,47 @@ fn guess_extension(raw: &str, kind: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bridge_origin_allows_only_browser_extensions() {
+        assert!(is_allowed_bridge_origin("chrome-extension://abcdefghijklmnopabcdefghijklmnop"));
+        assert!(is_allowed_bridge_origin("extension://12345678-1234-1234-1234-1234567890ab"));
+        assert!(!is_allowed_bridge_origin("https://evil.example"));
+        assert!(!is_allowed_bridge_origin("http://127.0.0.1:8080"));
+        assert!(!is_allowed_bridge_origin("null"));
+        assert!(!is_allowed_bridge_origin(""));
+        assert!(!is_allowed_bridge_origin("chrome-extension://abc/evil"));
+    }
+
+    #[test]
+    fn bridge_rejects_short_or_empty_token() {
+        assert!(listen_x_auth_bridge(0, "", 5).is_err());
+        assert!(listen_x_auth_bridge(0, "short", 5).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn dpapi_roundtrip_encrypts_and_decrypts() {
+        let plain = b"# Netscape HTTP Cookie File\n.x.com\tTRUE\t/\tTRUE\t0\tauth_token\ttest_val\n";
+        let cipher = protect_bytes(plain).expect("DPAPI protect should succeed");
+        assert_ne!(cipher.as_slice(), plain);
+        let restored = unprotect_bytes(&cipher).expect("DPAPI unprotect should succeed");
+        assert_eq!(restored.as_slice(), plain);
+    }
+
+    #[test]
+    fn parse_x_cookies_supports_netscape_and_header() {
+        let netscape = "# Netscape HTTP Cookie File\n.x.com\tTRUE\t/\tTRUE\t0\tauth_token\tabc\n.x.com\tTRUE\t/\tTRUE\t0\tct0\txyz\n";
+        let parsed = parse_x_cookies_text(netscape);
+        assert_eq!(parsed.len(), 2);
+        assert!(parsed.iter().any(|c| c.name == "auth_token" && c.value == "abc"));
+        assert!(parsed.iter().any(|c| c.name == "ct0" && c.value == "xyz"));
+
+        let header = "Cookie: auth_token=abc123; ct0=def456";
+        let parsed_hdr = parse_x_cookies_text(header);
+        assert_eq!(parsed_hdr.len(), 2);
+        assert!(parsed_hdr.iter().any(|c| c.name == "auth_token" && c.value == "abc123"));
+    }
 
     #[test]
     fn extracts_photos_and_highest_bitrate_video_with_dedup() {

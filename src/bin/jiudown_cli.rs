@@ -31,7 +31,7 @@ fn positional(args: &[String]) -> Option<String> {
             skip_next = false;
             continue;
         }
-        if matches!(arg.as_str(), "--out" | "--proxy" | "--cookie-browser" | "--cookies" | "--header") {
+        if matches!(arg.as_str(), "--out" | "--proxy" | "--cookie-browser" | "--cookies" | "--header" | "--port" | "--token" | "--timeout") {
             skip_next = true;
             continue;
         }
@@ -100,9 +100,34 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             }))
         }
         "x-auth" => {
+            if has_flag(rest, "--listen") {
+                let port: u16 = arg_value(rest, "--port")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(18427);
+                let timeout_secs: u64 = arg_value(rest, "--timeout")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(120);
+                let token = arg_value(rest, "--token")
+                    .filter(|t| t.trim().len() >= 8)
+                    .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+                eprintln!(
+                    "JiuDown Cookie Bridge listening on http://127.0.0.1:{port}/x-auth (timeout {timeout_secs}s)"
+                );
+                eprintln!("One-time pairing token: {token}");
+                let count = x_profile::listen_x_auth_bridge(port, &token, timeout_secs)?;
+                let (has_auth, has_ct0, path) = x_profile::x_cookie_status();
+                return Ok(json!({
+                    "imported": count,
+                    "port": port,
+                    "storage": x_profile::storage_protection(),
+                    "has_auth_token": has_auth,
+                    "has_ct0": has_ct0,
+                    "path": path.to_string_lossy(),
+                }));
+            }
             if has_flag(rest, "--clear") {
                 let path = x_profile::saved_cookie_path();
-                let removed = path.exists() && std::fs::remove_file(&path).is_ok();
+                let removed = x_profile::clear_saved_x_cookies()?;
                 return Ok(json!({
                     "cleared": removed,
                     "path": path.to_string_lossy(),
@@ -146,6 +171,7 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             Ok(json!({
                 "has_auth_token": has_auth,
                 "has_ct0": has_ct0,
+                "storage": x_profile::storage_protection(),
                 "path": path.to_string_lossy(),
                 "cookie_browser": config.cookie_browser,
             }))

@@ -1,0 +1,93 @@
+const statusEl = document.getElementById("status");
+const portEl = document.getElementById("port");
+const tokenEl = document.getElementById("token");
+const syncBtn = document.getElementById("syncBtn");
+
+function updateButtonState() {
+  const port = (portEl.value || "").trim();
+  const token = (tokenEl.value || "").trim();
+  syncBtn.disabled = !/^\d{1,5}$/.test(port) || token.length < 8;
+}
+
+portEl.addEventListener("input", updateButtonState);
+tokenEl.addEventListener("input", updateButtonState);
+
+async function readMinimalXCookies() {
+  const [auth, ct0] = await Promise.all([
+    chrome.cookies.get({ url: "https://x.com", name: "auth_token" }),
+    chrome.cookies.get({ url: "https://x.com", name: "ct0" }),
+  ]);
+  const list = [];
+  if (auth && auth.value) list.push(auth);
+  if (ct0 && ct0.value) list.push(ct0);
+  return list;
+}
+
+function toNetscape(cookies) {
+  const lines = ["# Netscape HTTP Cookie File"];
+  for (const c of cookies) {
+    const domain = c.domain || ".x.com";
+    const includeSub = domain.startsWith(".") ? "TRUE" : "FALSE";
+    const path = c.path || "/";
+    const secure = c.secure ? "TRUE" : "FALSE";
+    const expires = c.expirationDate ? Math.floor(c.expirationDate) : 0;
+    lines.push(`${domain}\t${includeSub}\t${path}\t${secure}\t${expires}\t${c.name}\t${c.value}`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+syncBtn.addEventListener("click", async () => {
+  const port = (portEl.value || "18427").trim();
+  const token = (tokenEl.value || "").trim();
+  if (token.length < 8) {
+    statusEl.textContent = "请输入有效的一次性配对 Token。";
+    return;
+  }
+
+  syncBtn.disabled = true;
+  statusEl.textContent = "正在读取 x.com 最小登录凭据（auth_token / ct0）…";
+  try {
+    const cookies = await readMinimalXCookies();
+    if (!cookies.some((c) => c.name === "auth_token" && c.value)) {
+      statusEl.textContent = "未检测到 X 登录态，请先在当前浏览器登录 x.com。";
+      return;
+    }
+
+    statusEl.textContent = `正在同步到 http://127.0.0.1:${port}/x-auth …`;
+    const resp = await fetch(`http://127.0.0.1:${port}/x-auth`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-JiuDown-Token": token,
+      },
+      body: toNetscape(cookies),
+    });
+    const text = await resp.text();
+    if (!resp.ok) {
+      throw new Error(text || `HTTP ${resp.status}`);
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error("本机响应格式异常，无法确认同步结果");
+    }
+    if (!data || data.ok !== true) {
+      throw new Error((data && data.error) || "本机未确认同步成功");
+    }
+    tokenEl.value = "";
+    if (data.storage === "dpapi") {
+      statusEl.textContent = "同步成功！本机 JiuDown 已通过 Windows DPAPI 加密保存你的 X 登录态。";
+    } else if (data.storage === "file-0600") {
+      statusEl.textContent = "同步成功！本机 JiuDown 已以仅当前用户可读权限（0600）保存你的 X 登录态。";
+    } else {
+      throw new Error(`未知存储保护类型（${String(data.storage || "unknown")}），请检查本机 JiuDown 版本`);
+    }
+  } catch (err) {
+    statusEl.textContent = `同步失败：${err.message || err}`;
+  } finally {
+    updateButtonState();
+  }
+});
+
+updateButtonState();

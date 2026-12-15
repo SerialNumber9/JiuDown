@@ -12,7 +12,20 @@ function Invoke-StaticSkill {
     throw 'Static mode requires Python 3.9+'
 }
 
-# The pinned native CLI predates the compact preview command.
+if ($args -contains '--capture') {
+    if ($args[0] -ne 'read' -or $args -notcontains '--dynamic' -or
+        $args -contains '--preview' -or $args -contains '--article') {
+        throw 'Use read URL --dynamic --capture for native resource discovery.'
+    }
+    $args = @($args | Where-Object { $_ -ne '--capture' })
+    $useCapture = $true
+} else { $useCapture = $false }
+# Use an isolated browser for rendered HTML. Native mode retains network capture.
+if ($args[0] -in 'read','fetch' -and $args -contains '--dynamic' -and
+    $useCapture -eq $false -and $env:JIUDOWN_NATIVE_CAPTURE -ne '1' -and
+    (Get-Command python.exe,py.exe,python3.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+    Invoke-StaticSkill @args
+}
 if ($args[0] -eq 'read' -and ($args -contains '--preview' -or $args -contains '--article')) {
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
     Invoke-StaticSkill @args
@@ -40,7 +53,7 @@ try {
     Invoke-StaticSkill @args
     exit $LASTEXITCODE
 }
-if ($args[0] -in 'project','pixiv','get') {
+if ($args[0] -in 'project','pixiv','get','x-auth') {
     $projectArgs = @($args)
     if ($args[0] -eq 'project') { $projectArgs = @($args | Select-Object -Skip 1) }
     & $manager project
