@@ -27,6 +27,14 @@ Send this request to Codex. Only the Python 3.9+ standard library is required.
 
 Static mode reads pages, saves HTML and downloads direct links. Dynamic rendering, media processing and BT require native components. Skip the link scripts if already installed through Codex.
 
+### Native dsh install (Windows x64)
+
+When a release includes a skill ZIP and its matching `.sha256`, run this from the repository root. Use `-Version` for a release tag or `-BundlePath` for a local ZIP. Add `-Lite` for the scraper variant. Move any existing dsh installation aside before upgrading.
+
+```powershell
+powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents dsh
+```
+
 ### Other agents or local development
 
 > ```powershell

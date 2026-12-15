@@ -82,7 +82,12 @@ CLI magnet-search "ABC-123"
 
 ## Supported AI Agents & Install Paths
 
-Run `tools/install-skill.ps1` (Windows) or `tools/install-skill.sh` (Linux/macOS) to register this skill for all or selected agents (`--agents all|antigravity,claude,codex,dsh,cursor,gemini`):
+For dsh on Windows x64, the optional release installer targets only
+`~/.dsh/skills/jiudown`. In a Lite bundle, native doctor reports four missing
+media/BT tools. Only use read/fetch when those are the only missing tools.
+Codex source installs do not require a release bundle.
+
+**From source:** run `tools/install-skill.ps1` (Windows) or `tools/install-skill.sh` (Linux/macOS) to register this skill for all or selected agents (`--agents all|antigravity,claude,codex,dsh,cursor,gemini`):
 
 | Agent | Skill Discovery Path | Notes |
 | :--- | :--- | :--- |
