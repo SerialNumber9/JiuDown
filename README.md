@@ -16,7 +16,7 @@
 
 JiuDown provides native plugins for **Codex, Claude Code and DeepSeek Harness (dsh)**. Antigravity loads the same [Skill](skills/jiudown/SKILL.md) through its Skills & Rules list. You can also use the Rust CLI or the [Windows and Linux desktop app](https://github.com/SerialNumber9/JiuDown/releases) independently.
 
-**About 85% less context for page previews.** Alpha 4’s full skill instructions use 85.7% fewer tokens than Alpha 3’s. Across 10 pages, [`read --preview`](skills/jiudown/README.md) returned titles and covers with 85.4% fewer output tokens than full resource lists.
+**Web page previews use about 85% less context.**
 
 > Try asking “List the video resolutions and subtitles on this page. Wait for me to choose before downloading.”
 
