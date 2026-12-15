@@ -58,17 +58,13 @@ pub(crate) fn client(
     config: &Config,
     timeout: Duration,
 ) -> Result<reqwest::blocking::Client, String> {
-    let mut builder = reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(8))
-        .timeout(timeout)
-        .referer(false)
-        .redirect(reqwest::redirect::Policy::limited(8));
-    builder = if config.proxy.trim().is_empty() {
-        builder.no_proxy()
-    } else {
-        builder.proxy(reqwest::Proxy::all(&config.proxy).map_err(|error| error.to_string())?)
-    };
-    builder.build().map_err(|error| error.to_string())
+    crate::http_pool::shared_client(
+        config,
+        crate::http_pool::HttpClientOptions {
+            timeout,
+            ..Default::default()
+        },
+    )
 }
 
 fn response(link: &Link, config: &Config) -> Result<reqwest::blocking::Response, String> {
