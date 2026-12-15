@@ -1,0 +1,14 @@
+{
+  "name": "jiudown",
+  "version": "0.2.2",
+  "description": "Read web pages, inspect resources and download selected files locally with JiuDown.",
+  "author": {
+    "name": "JiuDown"
+  },
+  "homepage": "https://github.com/SerialNumber9/JiuDown",
+  "repository": "https://github.com/SerialNumber9/JiuDown",
+  "license": "Apache-2.0",
+  "skills": [
+    "./jiudown"
+  ]
+}

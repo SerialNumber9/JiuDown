@@ -28,6 +28,16 @@ codex plugin add jiudown@jiudown-tools
 codex plugin list -m jiudown-tools --json
 ```
 
+### Claude Code plugin
+
+From a checkout, replace the first command with `claude plugin marketplace add .`. Run `/reload-plugins` in Claude Code to use `/jiudown:jiudown`.
+
+```sh
+claude plugin marketplace add https://github.com/SerialNumber9/JiuDown.git --sparse .claude-plugin skills
+claude plugin install jiudown@jiudown-tools --scope user
+claude plugin details jiudown
+```
+
 ### DeepSeek Harness plugin
 
 Install in the target profile. Replace `desktop` for another profile. Reload the profile to use `jiudown`. Skip standalone skill registration.

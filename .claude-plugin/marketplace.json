@@ -1,0 +1,14 @@
+{
+  "name": "jiudown-tools",
+  "metadata": {"description": "JiuDown web reading and download tools"},
+  "owner": {
+    "name": "JiuDown"
+  },
+  "plugins": [
+    {
+      "name": "jiudown",
+      "source": "./skills",
+      "description": "Read web pages, inspect resources and download selected files locally with JiuDown."
+    }
+  ]
+}

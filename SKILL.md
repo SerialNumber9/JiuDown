@@ -12,6 +12,16 @@ If the caller is unknown, ask which agent to install for.
 
 ## Choose one route
 
+- For Claude Code, install only the native user plugin. From a checkout use
+  `claude plugin marketplace add .` instead of the first line. Restart Claude
+  Code or run `/reload-plugins` to use `/jiudown:jiudown`.
+
+  ```sh
+  claude plugin marketplace add https://github.com/SerialNumber9/JiuDown.git --sparse .claude-plugin skills
+  claude plugin install jiudown@jiudown-tools --scope user
+  claude plugin details jiudown
+  ```
+
 - For DeepSeek Harness (dsh), install the Cordis plugin in the requesting
   profile. For the desktop app run `dsh plugin --profile desktop add https://codeload.github.com/SerialNumber9/JiuDown/tar.gz/refs/heads/main`.
   Replace `desktop` for a different profile. Keep a local checkout if using

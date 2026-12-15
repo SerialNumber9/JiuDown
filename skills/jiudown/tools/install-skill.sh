@@ -85,7 +85,7 @@ for agent in "${SELECTED[@]}"; do
       dest="${HOME}/.gemini/config/skills/${NAME}"
       ;;
     claude)
-      dest="${HOME}/.claude/skills/${NAME}"
+      dest="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/${NAME}"
       ;;
     codex)
       dest="${CODEX_HOME:-$HOME/.codex}/skills/${NAME}"
@@ -110,6 +110,18 @@ for agent in "${SELECTED[@]}"; do
   destinations+=("$dest")
 done
 for dest in "${destinations[@]}"; do
+  if [[ "$dest" == "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/$NAME" && $SKILL_ONLY == 0 ]]; then
+    root="$(cd "$REPO/../.." && pwd)"
+    client="$(command -v claude || command -v claude.cmd || true)"
+    if [[ -z "$client" || ! -f "$root/.claude-plugin/marketplace.json" || ! -f "$root/skills/.claude-plugin/plugin.json" ]]; then
+      echo "Native Claude installation requires a checkout and Claude Code CLI. Use --skill-only for standalone mode." >&2
+      exit 1
+    fi
+    if command -v cygpath >/dev/null; then root="$(cygpath -m "$root")"; fi
+    "$client" plugin marketplace add "$root"
+    "$client" plugin install jiudown@jiudown-tools --scope user
+    continue
+  fi
   if [[ "$dest" == "$HOME/.dsh/skills/$NAME" && $SKILL_ONLY == 0 ]]; then
     root="$(cd "$REPO/../.." && pwd)"
     client="$(command -v dsh || command -v dsh.cmd || true)"

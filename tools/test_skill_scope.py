@@ -32,7 +32,7 @@ class InstallScope(unittest.TestCase):
             shell = script.endswith(".sh")
             cmd = [BASH] if shell else ["powershell.exe", "-NoProfile", "-File"]
             cmd.append(str(repo / "tools" / script))
-            if "codex" in expected or "dsh" in expected:
+            if "claude" in expected or "codex" in expected or "dsh" in expected:
                 cmd.append("--skill-only" if shell else "-SkillOnly")
             if explicit:
                 cmd.extend(["--agents" if shell else "-Agents", explicit])
@@ -92,6 +92,7 @@ class InstallScope(unittest.TestCase):
     def matrix(self, script):
         for markers, expected, explicit in (
             (["CODEX_THREAD_ID"], ["codex"], None),
+            (["CLAUDECODE"], ["claude"], None),
             (["DSH_SESSION_ID"], ["dsh"], None),
             (["ANTIGRAVITY_SESSION_ID"], ["antigravity"], None),
             (["CODEX_THREAD_ID"], ["antigravity"], "antigravity"),

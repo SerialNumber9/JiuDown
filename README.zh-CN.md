@@ -28,6 +28,16 @@ codex plugin add jiudown@jiudown-tools
 codex plugin list -m jiudown-tools --json
 ```
 
+### Claude Code 原生插件
+
+本地仓库可将第一条命令替换为 `claude plugin marketplace add .`。在 Claude Code 中执行 `/reload-plugins` 后即可调用 `/jiudown:jiudown`。
+
+```sh
+claude plugin marketplace add https://github.com/SerialNumber9/JiuDown.git --sparse .claude-plugin skills
+claude plugin install jiudown@jiudown-tools --scope user
+claude plugin details jiudown
+```
+
 ### DeepSeek Harness 原生插件
 
 在目标 profile 中安装 JiuDown。桌面版使用以下命令，其他 profile 请替换 `desktop`。重新载入 profile 后即可调用 `jiudown`。无需另装独立 Skill。

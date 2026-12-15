@@ -16,20 +16,31 @@ if ($Agents.Count -eq 1 -and $Agents[0] -eq 'auto') {
 if (!$Agents.Count) { throw 'Missing agent target' }
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
 $homes = @{
+    claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.claude' }
     codex = $codex
     dsh = Join-Path $env:USERPROFILE '.dsh'
     antigravity = Join-Path $env:USERPROFILE '.gemini/config'
 }
 $targets = @()
 $plugin = $false
+$claudePlugin = $false
 $dshPlugin = $false
 $repo = Split-Path -Parent (Split-Path -Parent $source)
 $market = Join-Path $codex 'jiudown-marketplace'
 $manifest = Join-Path $repo '.agents/plugins/marketplace.json'
 $descriptor = Join-Path $repo 'skills/.codex-plugin/plugin.json'
 foreach ($agent in (($Agents -join ',') -split ',' | Select-Object -Unique)) {
-    if (!$homes.ContainsKey($agent)) { throw "Expected antigravity, codex or dsh, got $agent" }
+    if (!$homes.ContainsKey($agent)) { throw "Expected antigravity, claude, codex or dsh, got $agent" }
     $dest = Join-Path $homes[$agent] 'skills\jiudown'
+    if ($agent -eq 'claude' -and !$SkillOnly) {
+        if (!(Test-Path -LiteralPath "$repo/.claude-plugin/marketplace.json") -or
+            !(Test-Path -LiteralPath "$repo/skills/.claude-plugin/plugin.json") -or
+            !(Get-Command claude -ErrorAction SilentlyContinue)) {
+            throw 'Native Claude installation requires a checkout and Claude Code CLI. Use -SkillOnly for standalone mode.'
+        }
+        $claudePlugin = $true
+        continue
+    }
     if ($agent -eq 'dsh' -and !$SkillOnly) {
         if (!(Test-Path -LiteralPath "$repo/dsh/index.mjs") -or !(Get-Command dsh -ErrorAction SilentlyContinue)) {
             throw 'Native dsh installation requires a checkout and the dsh CLI. Use -SkillOnly for standalone mode.'
@@ -96,6 +107,12 @@ foreach ($dest in $targets) {
     } finally {
         if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
     }
+}
+if ($claudePlugin) {
+    & claude plugin marketplace add $repo
+    if ($LASTEXITCODE) { throw 'Claude marketplace registration failed' }
+    & claude plugin install jiudown@jiudown-tools --scope user
+    if ($LASTEXITCODE) { throw 'Claude plugin installation failed' }
 }
 if ($dshPlugin) {
     & dsh plugin --profile $DshProfile add "link:$repo"

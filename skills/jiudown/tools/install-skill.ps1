@@ -58,10 +58,10 @@ if ($selected -contains 'antigravity') {
     if (!$selected.Count) { return }
 }
 
-$native = @($selected | Where-Object { $_ -in 'codex','dsh' })
+$native = @($selected | Where-Object { $_ -in 'claude','codex','dsh' })
 if ($native.Count) {
     & (Join-Path $repo 'tools/install-skill-fast.ps1') -Agents $native -DshProfile $DshProfile -SkillOnly:$SkillOnly
-    $selected = @($selected | Where-Object { $_ -notin 'codex','dsh' })
+    $selected = @($selected | Where-Object { $_ -notin 'claude','codex','dsh' })
 }
 
 function Set-SkillJunction([string] $linkPath, [string] $targetPath) {
