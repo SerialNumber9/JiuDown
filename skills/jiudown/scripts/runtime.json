@@ -1,35 +1,35 @@
 {
-  "tag": "v0.1.2",
+  "tag": "v0.1.3",
   "assets": [
     {
       "id": "core",
       "group": "core",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2/jiudown-core-windows-x64.zip",
-      "size": 1893248,
-      "sha256": "0d486aa85dc575242ba06f0f3484db997510fd6fbfd7badaf6f9566d73b2ab9a",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-core-windows-x64.zip",
+      "size": 2358013,
+      "sha256": "b7fa90a94625a3112a97051373f87eb6dec3349cfccb147580d45bb41bf4f5a7",
       "files": {
-        "jiudown-skill.exe": "7385b33d0744af6a6a68ea7f86a0d9e11b54ede63bdc3c9df76714d6969f7074",
+        "jiudown-skill.exe": "8e2c4674c707c21b97a172b6206b0a1b5e675a8b7b8120cb4456ff4fae068afa",
         "LICENSE": "0736e85d54d484597a1aa86b54991d6519f03e7d41be9f63fe1c4f975bf782ad"
       }
     },
     {
       "id": "project",
       "group": "project",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2/jiudown-project-windows-x64.zip",
-      "size": 2772611,
-      "sha256": "6c6b927895dd3ba6a8ea919409ccdb4d026313075d3793cc1711ae2a664199b6",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-project-windows-x64.zip",
+      "size": 3455779,
+      "sha256": "e75dea3e4fc12539d5b8fb3f46783e3d8f151ee929cd31bf0d8b3a818ef8e7a5",
       "files": {
-        "jiudown-cli.exe": "20f9160d52fd05b7126bd0474d4d74ffd63d337fadf8be5d6555ae0e4bab9b7a"
+        "jiudown-cli.exe": "91ecafecd65d8b2ab9567f514d756311bde5a97b0efc3d79c4cca22736b49ad4"
       }
     },
     {
       "id": "bt",
       "group": "bt",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2/jiudown-bt-windows-x64.zip",
-      "size": 10598623,
-      "sha256": "edc5685ee40f8256b7535ea0d26e83fb9c412ae7fe1249e2f619f9972d4f6d34",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-bt-windows-x64.zip",
+      "size": 10597239,
+      "sha256": "b0d61bf1a881786d157c7ad60b6a41551625496eeed34c487426da4c22c1391d",
       "files": {
-        "jiudown-bt.exe": "dc6806c4f18e1647c4975c6067dbe998c88dac8762ec03879cc6c6f726576703",
+        "jiudown-bt.exe": "3ceab097e8890c594ffca80e6557a24f8cd84c175759b36ae8137c23dd91de38",
         "anacrolix-torrent-LICENSE.txt": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
         "anacrolix-torrent-SOURCE.txt": "35555a9f09a04499a53913c6ebf754cb61507165a3ba5b465b523c934e16ccd2"
       }
@@ -37,11 +37,11 @@
     {
       "id": "scrape",
       "group": "scrape",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.2-alpha.3/jiudown-scrape-windows-x64.zip",
-      "size": 110113644,
-      "sha256": "29c4bead6cf19fbb1e285ea16c97839e004ab4bbb718160a7942cc8cbeea8393",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-scrape-windows-x64.zip",
+      "size": 110109567,
+      "sha256": "1a0e203702e59a98557b7f8696136bc0da644a34825cc40d161f3166b6f578be",
       "files": {
-        "jiudown-scrape.exe": "5dece00fc13962ee7993d6f222d9a0b54fa6c8787cf338cf0987284c02619a93",
+        "jiudown-scrape.exe": "13d85ee1d087f6e04c5276d7583b986f9863f120005696bbc3b2f9992caf38a9",
         "Scrapling-LICENSE.txt": "5c782ef0346e4fbfe0dc76fd435f181a0f1e4a1a7a6b13c169c6e74314ff5964",
         "Scrapling-DEPENDENCIES.txt": "3e1d0f6e806066f0315e4551c97a5cf0cca010895764372a3c45e7c4ad315be1"
       }

@@ -615,6 +615,7 @@ fn download(
     }
     command
         .arg("--no-warnings")
+        .args(["--encoding", "utf-8"])
         .arg("--newline")
         .arg("--progress")
         .arg("--continue")
@@ -693,11 +694,10 @@ fn download(
             }
         }
     }
-    let final_path = if output.is_empty() {
-        out_dir
-    } else {
-        PathBuf::from(output)
-    };
+    let final_path = PathBuf::from(output);
+    if !final_path.is_file() {
+        return Err("下载器未返回可验证的文件路径，请检查下载目录".to_owned());
+    }
     if direct {
         return Ok(final_path);
     }
@@ -711,23 +711,9 @@ fn convert_output(
     id: &str,
     tx: &Sender<Event>,
 ) -> Result<PathBuf, String> {
-    let candidates: Vec<PathBuf> = if source.is_dir() {
-        fs::read_dir(source)
-            .map_err(|error| error.to_string())?
-            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-            .filter(|path| path.is_file())
-            .collect()
-    } else {
-        vec![source.to_path_buf()]
-    };
-    let Some(input) = candidates
-        .iter()
-        .max_by_key(|path| path.metadata().map(|metadata| metadata.len()).unwrap_or(0))
-    else {
-        return Err("没有可转换的文件".to_owned());
-    };
+    let input = source;
     let target = input.with_extension(link.format());
-    if target == *input {
+    if target == input {
         return Ok(target);
     }
     let _ = tx.send(Event::Progress(

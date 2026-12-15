@@ -20,7 +20,7 @@ foreach ($exe in $executables) {
     $mapping = $null
     if ($null -eq $payload) {
         $lengthStream = $assembly.GetManifestResourceStream('payload-length.txt')
-        if ($null -eq $lengthStream -or $exe.Name -ne 'JiuDown-便携版.exe') {
+        if ($null -eq $lengthStream -or $exe.Name -notlike 'JiuDown-v*-windows-x64-Portable.exe' -and $exe.Name -ne 'JiuDown-便携版.exe') {
             throw "Missing payload in $($exe.Name)"
         }
         $reader = [IO.StreamReader]::new($lengthStream)
