@@ -1,6 +1,6 @@
 use std::{
-    fs::{self, File, OpenOptions},
-    io::{Read, Seek, SeekFrom, Write},
+    fs::{self, File},
+    io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -116,6 +116,8 @@ pub(super) enum Destination {
 
 const PARALLEL_MIN_SIZE: u64 = 4 * 1024 * 1024;
 const PARALLEL_LARGE_SIZE: u64 = 32 * 1024 * 1024;
+const WORKER_BUFFER_BYTES: usize = 128 * 1024;
+const MIN_STEAL_BYTES: u64 = 256 * 1024;
 
 pub(super) fn download_into(
     id: &str,
@@ -235,6 +237,162 @@ fn finalize_partial(
     Ok(target)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RangeSlot {
+    cursor: u64,
+    end: u64,
+    active: bool,
+}
+
+impl RangeSlot {
+    fn remaining(&self) -> u64 {
+        (self.end + 1).saturating_sub(self.cursor)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ClaimedRange {
+    slot_id: usize,
+    start: u64,
+    end: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct WriteSlice {
+    offset: u64,
+    len: usize,
+    done: bool,
+}
+
+struct RangeScheduler {
+    slots: Vec<RangeSlot>,
+    min_steal_bytes: u64,
+}
+
+impl RangeScheduler {
+    fn new(total: u64, workers: u64, min_steal_bytes: u64) -> Self {
+        let workers = workers.max(1).min(total.max(1));
+        let chunk_size = total / workers;
+        let slots = (0..workers)
+            .map(|i| {
+                let start = i * chunk_size;
+                let end = if i + 1 == workers {
+                    total - 1
+                } else {
+                    (i + 1) * chunk_size - 1
+                };
+                RangeSlot {
+                    cursor: start,
+                    end,
+                    active: false,
+                }
+            })
+            .collect();
+        Self {
+            slots,
+            min_steal_bytes: min_steal_bytes.max(1),
+        }
+    }
+
+    fn acquire(&mut self) -> Option<ClaimedRange> {
+        if let Some((slot_id, slot)) = self
+            .slots
+            .iter_mut()
+            .enumerate()
+            .find(|(_, slot)| !slot.active && slot.remaining() > 0)
+        {
+            slot.active = true;
+            return Some(ClaimedRange {
+                slot_id,
+                start: slot.cursor,
+                end: slot.end,
+            });
+        }
+
+        let min_splittable = self.min_steal_bytes.saturating_mul(2);
+        let (victim_id, remaining) = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter(|(_, slot)| slot.active)
+            .map(|(idx, slot)| (idx, slot.remaining()))
+            .filter(|&(_, rem)| rem >= min_splittable)
+            .max_by_key(|&(_, rem)| rem)?;
+
+        let victim = &mut self.slots[victim_id];
+        let mid = victim.cursor + remaining / 2;
+        let stolen_end = victim.end;
+        victim.end = mid - 1;
+
+        let new_id = self.slots.len();
+        self.slots.push(RangeSlot {
+            cursor: mid,
+            end: stolen_end,
+            active: true,
+        });
+        Some(ClaimedRange {
+            slot_id: new_id,
+            start: mid,
+            end: stolen_end,
+        })
+    }
+
+    fn advance(&mut self, slot_id: usize, read: usize) -> WriteSlice {
+        let slot = &mut self.slots[slot_id];
+        let remaining = slot.remaining();
+        let len = (read as u64).min(remaining) as usize;
+        let offset = slot.cursor;
+        slot.cursor += len as u64;
+        let done = slot.remaining() == 0;
+        if done {
+            slot.active = false;
+        }
+        WriteSlice { offset, len, done }
+    }
+
+    fn is_done(&self, slot_id: usize) -> bool {
+        self.slots[slot_id].remaining() == 0
+    }
+}
+
+#[cfg(windows)]
+fn write_all_at(file: &File, mut buf: &[u8], mut offset: u64) -> io::Result<()> {
+    use std::os::windows::fs::FileExt;
+    while !buf.is_empty() {
+        let written = file.seek_write(buf, offset)?;
+        if written == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "failed to write whole buffer",
+            ));
+        }
+        buf = &buf[written..];
+        offset = offset
+            .checked_add(written as u64)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "offset overflow"))?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn write_all_at(file: &File, mut buf: &[u8], mut offset: u64) -> io::Result<()> {
+    use std::os::unix::fs::FileExt;
+    while !buf.is_empty() {
+        let written = file.write_at(buf, offset)?;
+        if written == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "failed to write whole buffer",
+            ));
+        }
+        buf = &buf[written..];
+        offset = offset
+            .checked_add(written as u64)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "offset overflow"))?;
+    }
+    Ok(())
+}
+
 fn try_parallel_range_download(
     id: &str,
     link: &Link,
@@ -252,6 +410,26 @@ fn parallel_range_download_with_threshold(
     partial: &Partial,
     tx: &Sender<Event>,
     min_size: u64,
+) -> Option<(String, u64)> {
+    parallel_range_download_with_options(
+        id,
+        link,
+        http,
+        partial,
+        tx,
+        min_size,
+        MIN_STEAL_BYTES,
+    )
+}
+
+fn parallel_range_download_with_options(
+    id: &str,
+    link: &Link,
+    http: &Client,
+    partial: &Partial,
+    tx: &Sender<Event>,
+    min_size: u64,
+    min_steal_bytes: u64,
 ) -> Option<(String, u64)> {
     let head = with_referer(http.head(&link.url), link)
         .header(ACCEPT_ENCODING, "identity")
@@ -283,72 +461,75 @@ fn parallel_range_download_with_threshold(
     let name =
         response_filename(head.headers()).unwrap_or_else(|| filename(head.url().as_str()));
 
-    let prealloc = partial.reset(None).ok()?;
-    if prealloc.set_len(total).is_err() {
-        drop(prealloc);
+    let file = partial.reset(None).ok()?;
+    if file.set_len(total).is_err() {
+        drop(file);
         partial.discard();
         return None;
     }
-    drop(prealloc);
 
-    let chunks: u64 = if total >= PARALLEL_LARGE_SIZE { 8 } else { 4 };
-    let chunk_size = total / chunks;
-    let ranges: Vec<(u64, u64)> = (0..chunks)
-        .map(|i| {
-            let start = i * chunk_size;
-            let end = if i + 1 == chunks {
-                total - 1
-            } else {
-                (i + 1) * chunk_size - 1
-            };
-            (start, end)
-        })
-        .collect();
-
+    let workers: u64 = if total >= PARALLEL_LARGE_SIZE { 8 } else { 4 };
+    let scheduler = Mutex::new(RangeScheduler::new(total, workers, min_steal_bytes));
     let downloaded = AtomicU64::new(0);
     let failed = AtomicBool::new(false);
     let started = Instant::now();
     let last_update = Mutex::new(started);
 
     thread::scope(|scope| {
-        for (start, end) in ranges {
+        for _ in 0..workers {
+            let file = &file;
+            let scheduler = &scheduler;
             let downloaded = &downloaded;
             let failed = &failed;
             let last_update = &last_update;
             scope.spawn(move || {
-                let res = download_range_chunk(
-                    http,
-                    link,
-                    &partial.bytes,
-                    start,
-                    end,
-                    total,
-                    id,
-                    tx,
-                    downloaded,
-                    failed,
-                    started,
-                    last_update,
-                );
-                if res.is_err() {
-                    failed.store(true, Ordering::Relaxed);
+                let mut buffer = vec![0u8; WORKER_BUFFER_BYTES];
+                loop {
+                    if failed.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let claimed = {
+                        let Ok(mut sched) = scheduler.lock() else {
+                            failed.store(true, Ordering::Relaxed);
+                            break;
+                        };
+                        sched.acquire()
+                    };
+                    let Some(claimed) = claimed else {
+                        break;
+                    };
+                    let res = download_claimed_range(
+                        http,
+                        link,
+                        file,
+                        &mut buffer,
+                        claimed,
+                        scheduler,
+                        total,
+                        id,
+                        tx,
+                        downloaded,
+                        failed,
+                        started,
+                        last_update,
+                    );
+                    if res.is_err() {
+                        failed.store(true, Ordering::Relaxed);
+                        break;
+                    }
                 }
             });
         }
     });
 
     if failed.load(Ordering::Relaxed) || downloaded.load(Ordering::Relaxed) != total {
+        drop(file);
         partial.discard();
         return None;
     }
 
-    if let Ok(file) = OpenOptions::new().write(true).open(&partial.bytes) {
-        if file.sync_all().is_err() {
-            drop(file);
-            partial.discard();
-            return None;
-        }
-    } else {
+    if file.sync_all().is_err() {
+        drop(file);
         partial.discard();
         return None;
     }
@@ -357,12 +538,13 @@ fn parallel_range_download_with_threshold(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn download_range_chunk(
+fn download_claimed_range(
     http: &Client,
     link: &Link,
-    path: &Path,
-    start: u64,
-    end: u64,
+    file: &File,
+    buffer: &mut [u8],
+    claimed: ClaimedRange,
+    scheduler: &Mutex<RangeScheduler>,
     total: u64,
     id: &str,
     tx: &Sender<Event>,
@@ -371,10 +553,10 @@ fn download_range_chunk(
     started: Instant,
     last_update: &Mutex<Instant>,
 ) -> Result<(), ()> {
-    let expected = end - start + 1;
+    let expected = claimed.end - claimed.start + 1;
     let mut response = with_referer(http.get(&link.url), link)
         .header(ACCEPT_ENCODING, "identity")
-        .header(RANGE, format!("bytes={start}-{end}"))
+        .header(RANGE, format!("bytes={}-{}", claimed.start, claimed.end))
         .send()
         .map_err(|_| ())?;
     if response.status() != StatusCode::PARTIAL_CONTENT {
@@ -387,49 +569,48 @@ fn download_range_chunk(
         return Err(());
     }
 
-    let mut file = OpenOptions::new().write(true).open(path).map_err(|_| ())?;
-    file.seek(SeekFrom::Start(start)).map_err(|_| ())?;
-
-    let mut buffer = [0u8; 64 * 1024];
-    let mut written = 0u64;
     loop {
         if failed.load(Ordering::Relaxed) {
             return Err(());
         }
-        let read = response.read(&mut buffer).map_err(|_| ())?;
+        let read = response.read(buffer).map_err(|_| ())?;
         if read == 0 {
-            break;
+            let done = scheduler
+                .lock()
+                .map_err(|_| ())?
+                .is_done(claimed.slot_id);
+            return if done { Ok(()) } else { Err(()) };
         }
-        written = written.checked_add(read as u64).ok_or(())?;
-        if written > expected {
-            return Err(());
-        }
-        file.write_all(&buffer[..read]).map_err(|_| ())?;
+        let slice = scheduler
+            .lock()
+            .map_err(|_| ())?
+            .advance(claimed.slot_id, read);
+        if slice.len > 0 {
+            write_all_at(file, &buffer[..slice.len], slice.offset).map_err(|_| ())?;
 
-        let saved = downloaded.fetch_add(read as u64, Ordering::Relaxed) + read as u64;
-        if let Ok(mut last) = last_update.try_lock() {
-            if last.elapsed() >= Duration::from_millis(250) {
-                let _ = tx.send(Event::Progress(
-                    id.to_owned(),
-                    TaskPatch {
-                        progress: Some((saved as f32 / total as f32).clamp(0.0, 1.0)),
-                        speed: Some(format!(
-                            "{:.1} KiB/s",
-                            saved as f64 / 1024.0 / started.elapsed().as_secs_f64().max(0.001)
-                        )),
-                        size: Some(format!("{:.2} MiB", saved as f64 / 1_048_576.0)),
-                        ..empty_patch()
-                    },
-                ));
-                *last = Instant::now();
+            let saved = downloaded.fetch_add(slice.len as u64, Ordering::Relaxed) + slice.len as u64;
+            if let Ok(mut last) = last_update.try_lock() {
+                if last.elapsed() >= Duration::from_millis(250) {
+                    let _ = tx.send(Event::Progress(
+                        id.to_owned(),
+                        TaskPatch {
+                            progress: Some((saved as f32 / total as f32).clamp(0.0, 1.0)),
+                            speed: Some(format!(
+                                "{:.1} KiB/s",
+                                saved as f64 / 1024.0 / started.elapsed().as_secs_f64().max(0.001)
+                            )),
+                            size: Some(format!("{:.2} MiB", saved as f64 / 1_048_576.0)),
+                            ..empty_patch()
+                        },
+                    ));
+                    *last = Instant::now();
+                }
             }
         }
+        if slice.done {
+            return Ok(());
+        }
     }
-
-    if written != expected {
-        return Err(());
-    }
-    Ok(())
 }
 
 fn check_audio(path: &Path, source: AudioSource, verify_channels: bool) -> Result<(), String> {
@@ -699,6 +880,243 @@ mod tests {
         assert_eq!(downloaded, payload);
 
         server.join().expect("join server");
+        drop(dir);
+    }
+
+    #[test]
+    fn range_scheduler_splits_largest_remaining_and_clamps_victim() {
+        let mut sched = RangeScheduler::new(1000, 2, 100);
+        let first = sched.acquire().expect("first slot");
+        let second = sched.acquire().expect("second slot");
+        assert_eq!((first.start, first.end), (0, 499));
+        assert_eq!((second.start, second.end), (500, 999));
+
+        // Worker 0 makes fast progress and finishes its entire range.
+        let s0 = sched.advance(first.slot_id, 500);
+        assert_eq!(
+            s0,
+            WriteSlice {
+                offset: 0,
+                len: 500,
+                done: true
+            }
+        );
+
+        // Worker 1 has only written 100 bytes (400 remaining >= 2 * 100).
+        let s1 = sched.advance(second.slot_id, 100);
+        assert_eq!(
+            s1,
+            WriteSlice {
+                offset: 500,
+                len: 100,
+                done: false
+            }
+        );
+
+        // Worker 0 steals the second half of Worker 1's remaining range (600..=999 -> steals 800..=999).
+        let stolen = sched.acquire().expect("stolen slot");
+        assert_eq!((stolen.start, stolen.end), (800, 999));
+
+        // Worker 1 receives a large read (300 bytes), which must be clamped to 200 bytes (600..=799).
+        let clamped = sched.advance(second.slot_id, 300);
+        assert_eq!(
+            clamped,
+            WriteSlice {
+                offset: 600,
+                len: 200,
+                done: true
+            }
+        );
+
+        // Stolen slot has 200 bytes remaining (== 2 * 100), so it can be split once more into 800..=899 and 900..=999.
+        let stolen2 = sched.acquire().expect("second steal");
+        assert_eq!((stolen2.start, stolen2.end), (900, 999));
+
+        // Now each active slot has only 100 bytes left (< 2 * 100), so no further stealing occurs.
+        assert_eq!(sched.acquire(), None);
+
+        assert_eq!(
+            sched.advance(stolen.slot_id, 100),
+            WriteSlice {
+                offset: 800,
+                len: 100,
+                done: true
+            }
+        );
+        assert_eq!(
+            sched.advance(stolen2.slot_id, 100),
+            WriteSlice {
+                offset: 900,
+                len: 100,
+                done: true
+            }
+        );
+        assert_eq!(sched.acquire(), None);
+    }
+
+    #[test]
+    fn write_all_at_concurrent_positional_writes_are_byte_identical() {
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let path = dir.path().join("positional.bin");
+        let payload: Vec<u8> = (0..(128 * 1024 + 33))
+            .map(|i| ((i * 17 + 3) % 251) as u8)
+            .collect();
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(&path)
+            .expect("create file");
+        file.set_len(payload.len() as u64).expect("set_len");
+
+        let chunk = payload.len() / 4;
+        thread::scope(|scope| {
+            for i in 0..4 {
+                let start = i * chunk;
+                let end = if i == 3 { payload.len() } else { (i + 1) * chunk };
+                let slice = &payload[start..end];
+                let file = &file;
+                scope.spawn(move || {
+                    write_all_at(file, slice, start as u64).expect("positional write");
+                });
+            }
+        });
+        file.sync_all().expect("sync_all");
+        drop(file);
+
+        assert_eq!(fs::read(&path).expect("read back"), payload);
+    }
+
+    #[test]
+    fn work_stealing_download_splits_slow_straggler_and_matches_payload() {
+        let payload: Vec<u8> = (0..(256 * 1024 + 29))
+            .map(|i| ((i * 29 + 11) % 251) as u8)
+            .collect();
+        let data = Arc::new(payload.clone());
+        let range_requests = Arc::new(AtomicU64::new(0));
+        let stop = Arc::new(AtomicBool::new(false));
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind local listener");
+        listener
+            .set_nonblocking(true)
+            .expect("nonblocking listener");
+        let addr = listener.local_addr().expect("local addr");
+
+        let server_data = Arc::clone(&data);
+        let server_ranges = Arc::clone(&range_requests);
+        let server_stop = Arc::clone(&stop);
+        let server = thread::spawn(move || {
+            let mut handlers = Vec::new();
+            while !server_stop.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        let _ = stream.set_nonblocking(false);
+                        let data = Arc::clone(&server_data);
+                        let range_counter = Arc::clone(&server_ranges);
+                        handlers.push(thread::spawn(move || {
+                            let mut reader =
+                                BufReader::new(stream.try_clone().expect("clone stream"));
+                            let mut request_line = String::new();
+                            if reader.read_line(&mut request_line).is_err() {
+                                return;
+                            }
+                            let mut range_header = None;
+                            loop {
+                                let mut line = String::new();
+                                if reader.read_line(&mut line).is_err()
+                                    || line == "\r\n"
+                                    || line.is_empty()
+                                {
+                                    break;
+                                }
+                                if let Some((k, v)) = line.split_once(':') {
+                                    if k.trim().eq_ignore_ascii_case("range") {
+                                        range_header = Some(v.trim().to_owned());
+                                    }
+                                }
+                            }
+
+                            if request_line.starts_with("HEAD ") {
+                                let header = format!(
+                                    "HTTP/1.1 200 OK\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+                                    data.len()
+                                );
+                                let _ = stream.write_all(header.as_bytes());
+                            } else if let Some(range) = range_header
+                                .and_then(|r| r.strip_prefix("bytes=").map(str::to_owned))
+                            {
+                                let (s, e) = range.split_once('-').expect("range bounds");
+                                let start: usize = s.parse().expect("start");
+                                let end: usize = e.parse().expect("end");
+                                let slice = &data[start..=end];
+                                range_counter.fetch_add(1, Ordering::Relaxed);
+                                let header = format!(
+                                    "HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+                                    data.len(),
+                                    slice.len()
+                                );
+                                if stream.write_all(header.as_bytes()).is_err() {
+                                    return;
+                                }
+                                // Artificially slow down the first initial range so idle workers steal its tail.
+                                if start == 0 {
+                                    for part in slice.chunks(4096) {
+                                        if stream.write_all(part).is_err() {
+                                            break;
+                                        }
+                                        let _ = stream.flush();
+                                        thread::sleep(Duration::from_millis(12));
+                                    }
+                                } else {
+                                    let _ = stream.write_all(slice);
+                                }
+                            }
+                            let _ = stream.flush();
+                        }));
+                    }
+                    Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(2));
+                    }
+                    Err(_) => break,
+                }
+            }
+            for h in handlers {
+                let _ = h.join();
+            }
+        });
+
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let link = Link::new(format!("http://{addr}/steal.bin"), 0);
+        let config = Config::default();
+        let http = client(&config, Duration::from_secs(10)).expect("http client");
+        let partial = Partial::open(dir.path(), &link).expect("open partial");
+        let (tx, _rx) = mpsc::channel();
+
+        let result = parallel_range_download_with_options(
+            "t2",
+            &link,
+            &http,
+            &partial,
+            &tx,
+            64 * 1024,
+            8 * 1024,
+        );
+        stop.store(true, Ordering::Relaxed);
+        server.join().expect("join server");
+
+        let (name, total) = result.expect("work-stealing download should succeed");
+        assert_eq!(name, "steal.bin");
+        assert_eq!(total, payload.len() as u64);
+        assert!(
+            range_requests.load(Ordering::Relaxed) > 4,
+            "expected idle workers to steal ranges from the slow straggler"
+        );
+
+        let target = finalize_partial("t2", &link, &partial, dir.path(), &name, Destination::Asset)
+            .expect("finalize partial");
+        let downloaded = fs::read(&target).expect("read output");
+        assert_eq!(downloaded, payload);
         drop(dir);
     }
 }
