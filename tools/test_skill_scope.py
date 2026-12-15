@@ -86,7 +86,13 @@ class InstallScope(unittest.TestCase):
                 self.assertTrue((skill / "SKILL.md").is_file())
                 self.assertTrue((skill / "scripts/runtime.json").is_file())
                 self.assertFalse((skill / "target").exists())
-                self.assertFalse((config / "skills/jiudown").exists())
+                shortcut = config / "skills/jiudown/SKILL.md"
+                self.assertEqual(shortcut.read_bytes(), (SKILL / "tools/codex-shortcut.md").read_bytes())
+                self.assertIn("jiudown:jiudown", shortcut.read_text())
+                self.assertEqual(list(shortcut.parent.iterdir()), [shortcut])
+                shortcut.write_text("existing user skill")
+                execute(command)
+                self.assertEqual(shortcut.read_text(), "existing user skill")
                 self.assertFalse((home / ".dsh").exists())
 
     def matrix(self, script):

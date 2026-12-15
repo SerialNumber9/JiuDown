@@ -130,5 +130,18 @@ if ($plugin) {
     if ($LASTEXITCODE) { throw 'Codex marketplace registration failed' }
     & $client plugin add jiudown@jiudown-tools
     if ($LASTEXITCODE) { throw 'Codex plugin installation failed' }
+    # The shortcut delegates to the active plugin without pinning a cache version.
+    $shortcut = Join-Path $codex 'skills/jiudown'
+    $template = Join-Path $PSScriptRoot 'codex-shortcut.md'
+    if (Get-Item -LiteralPath $shortcut -Force -ErrorAction SilentlyContinue) {
+        $file = Join-Path $shortcut 'SKILL.md'
+        if (!(Test-Path -LiteralPath $file -PathType Leaf) -or
+            [IO.File]::ReadAllText($file) -ne [IO.File]::ReadAllText($template)) {
+            Write-Warning "Existing skill left intact. Shortcut skipped: $shortcut"
+        }
+    } else {
+        New-Item -ItemType Directory -Path $shortcut -ErrorAction Stop | Out-Null
+        [IO.File]::Copy($template, (Join-Path $shortcut 'SKILL.md'), $false)
+    }
 }
 if ($cli) { Write-Host "Shared native core: $cli" }

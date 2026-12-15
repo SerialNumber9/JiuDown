@@ -6,7 +6,8 @@ For Codex, use the repository's plugin installation instructions
 or run `powershell -NoProfile -File tools/install-skill-fast.ps1 -Agents codex`
 from this directory in a checkout. The installer registers a compact local
 marketplace under `$CODEX_HOME/jiudown-marketplace` and installs the plugin
-through Codex CLI. Use `-SkillOnly` or `--skill-only` only for standalone use.
+through Codex CLI. It adds a tiny `$jiudown` shortcut in the Codex skills directory
+that reads the enabled plugin skill in the current session. Use `-SkillOnly` or `--skill-only` only for standalone use.
 For dsh pass `-Agents dsh -DshProfile desktop` or use
 `bash tools/install-skill.sh --agents dsh --dsh-profile desktop` on Unix.
 The installer links this checkout into the selected profile. Keep it in

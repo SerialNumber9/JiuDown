@@ -28,7 +28,9 @@ JiuDown 为 **Codex、Claude Code 和 DeepSeek Harness（dsh）** 提供原生�
 
 ### Codex 原生插件
 
-在 Codex 中运行以下命令，随后在插件界面选择 JiuDown 来源。若列表仍显示旧内容，重新打开 Codex。插件内的技能名为 `jiudown:jiudown`，无需另装独立 Skill。
+用仓库脚本安装后，新建会话即可输入 `$jiudown 列出这个页面上的视频`。短入口会引导 Codex 读取当前启用的插件说明。
+
+下列 CLI 命令只安装原生插件，完整调用名为 `$jiudown:jiudown`。如需短入口，在目标目录不存在时将 [codex-shortcut.md](skills/jiudown/tools/codex-shortcut.md) 保存为 `$CODEX_HOME/skills/jiudown/SKILL.md`（默认 `~/.codex/skills/jiudown/SKILL.md`）。卸载插件后，请仅删除自己安装的短入口文件。
 
 ```sh
 codex plugin marketplace add https://github.com/SerialNumber9/JiuDown.git

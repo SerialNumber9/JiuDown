@@ -28,7 +28,9 @@ For manual installation, choose one section below. Each plugin includes the Skil
 
 ### Codex native plugin
 
-Run these commands and select the JiuDown source in Plugins. Reopen Codex if the list is stale. The plugin provides `jiudown:jiudown`. Skip standalone skill installation.
+Use `$jiudown` in a new session after installing with the repository scripts. For example, `$jiudown list the videos on this page`. The shortcut asks Codex to read the enabled plugin’s instructions.
+
+The CLI commands below install the plugin alone (`$jiudown:jiudown`). To add the shortcut, copy [codex-shortcut.md](skills/jiudown/tools/codex-shortcut.md) to `$CODEX_HOME/skills/jiudown/SKILL.md` (default `~/.codex/skills/jiudown/SKILL.md`) if the directory is absent. After uninstalling the plugin, remove only that shortcut file.
 
 ```sh
 codex plugin marketplace add https://github.com/SerialNumber9/JiuDown.git

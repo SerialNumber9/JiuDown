@@ -149,6 +149,18 @@ for dest in "${destinations[@]}"; do
     cp "$REPO"/tools/scrape-worker/{static_cli.py,resource_types.py} "$skill/tools/scrape-worker/"
     "$client" plugin marketplace add "$market"
     "$client" plugin add jiudown@jiudown-tools
+    template="$REPO/tools/codex-shortcut.md"
+    mkdir -p "$(dirname "$dest")"
+    if mkdir "$dest" 2>/dev/null; then
+      cp "$template" "$dest/SKILL.md"
+    elif [[ -e "$dest" || -L "$dest" ]]; then
+      if ! cmp -s "$template" "$dest/SKILL.md"; then
+        echo "Existing skill left intact. Shortcut skipped: $dest" >&2
+      fi
+    else
+      echo "Cannot create shortcut: $dest" >&2
+      exit 1
+    fi
     continue
   fi
   if [[ "$dest" == "$HOME/.gemini/config/skills/$NAME" ]]; then

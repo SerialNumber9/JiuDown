@@ -33,7 +33,12 @@ If the caller is unknown, ask which agent to install for.
   command below or `bash skills/jiudown/tools/install-skill.sh --agents codex`.
   If codex is outside PATH, use the executable in `CODEX_APP_RUNTIME_CLI_PATH`.
   Check `codex plugin list -m jiudown-tools --json` for installed and enabled.
-  The plugin provides `jiudown:jiudown`. Skip standalone skill registration.
+  The checkout installers include the `$jiudown` shortcut. After a direct
+  GitHub plugin install, copy [codex-shortcut.md](skills/jiudown/tools/codex-shortcut.md)
+  from the repository to `$CODEX_HOME/skills/jiudown/SKILL.md` (default
+  `~/.codex/skills/jiudown/SKILL.md`) only if the directory is absent.
+  Preserve existing skills. Start a new session. The full name is
+  `$jiudown:jiudown`. Do not install a second copy of the runtime.
 - For Antigravity App or CLI, copy the skill to the native global directory
   `~/.gemini/config/skills/jiudown/` as real files. From a checkout run
   `powershell -NoProfile -File skills/jiudown/tools/install-skill.ps1 -Agents antigravity`
