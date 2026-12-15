@@ -608,7 +608,7 @@ fn download(
     fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
     let direct = matches!(link.format(), "mp4" | "mp3");
     // Media discovered on a page may require that page as its Referer.
-    let template = out_dir.join("%(title).120B)s.%(ext)s");
+    let template = out_dir.join("%(title).120B.%(ext)s");
     let mut command = worker_command(exe);
     if let Some(resource) = &link.page_resource {
         command.args(["--referer", &resource.referer]);

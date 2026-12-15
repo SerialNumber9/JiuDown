@@ -692,9 +692,21 @@ pub fn probe_json(result: &ProbeResult) -> Value {
         } => json!({
             "kind": kind, "title": title, "levels": levels, "images": images,
         }),
-        ProbeResult::Page { title, resources } => json!({
-            "kind": "page", "title": title, "resources": resources,
-        }),
+        ProbeResult::Page { title, resources } => {
+            let mut data = json!({"kind": "page", "title": title, "resources": resources});
+            if let Some(items) = data["resources"].as_array_mut() {
+                for item in items {
+                    if item["kind"] == "video" && item["url"].as_str().is_some_and(|s| {
+                        url::Url::parse(s).is_ok_and(|u| u.path().starts_with("/embed/"))
+                    }) {
+                        item["selected"] = json!(false);
+                        item["kind"] = json!("embed");
+                        item["warning"] = json!("Player page only. No verified media stream.");
+                    }
+                }
+            }
+            data
+        }
         ProbeResult::Torrent { title, hash, files } => json!({
             "kind": "torrent", "title": title, "hash": hash, "files": files,
         }),

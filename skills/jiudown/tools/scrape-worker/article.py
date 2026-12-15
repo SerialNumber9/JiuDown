@@ -15,6 +15,7 @@ class Article(HTMLParser):
         self.hidden = []
         self.parts = []
         self.rows = []
+        self.brief = []
         self.title = ""
         self.tag = ""
 
@@ -25,6 +26,9 @@ class Article(HTMLParser):
             self.title = text[:180]
         elif text and (len(text) >= 28 or len(re.findall(r"[\u3400-\u9fff]", text)) >= 10):
             self.rows.extend(text[i:i+700] for i in range(0, len(text), 700))
+        elif text and self.tag in ("p", "li", "pre", "dd", "td", "main", "article", "body", "div", ""):
+            if text.casefold().strip(".… ") not in {"login", "log in", "sign in", "loading", "登录", "加载中"}:
+                self.brief.append(text)
 
     def handle_starttag(self, tag, attrs):
         if self.hidden:
@@ -65,7 +69,9 @@ def select(html, query, budget, seen, count):
     parser.close()
     parser.flush()
     keys = terms(query)
-    rows = list(dict.fromkeys(parser.rows))
+    rows = list(dict.fromkeys(parser.rows or parser.brief))
+    if keys and parser.rows:
+        rows.extend(line for line in dict.fromkeys(parser.brief) if keys & terms(line))
     if keys:
         rows.sort(key=lambda line: -len(keys & terms(line)))
     result = []
@@ -77,12 +83,20 @@ def select(html, query, budget, seen, count):
         candidate = "\n".join(result + [line])
         if count(candidate) > budget:
             more = True
-            if not result:
-                while line and count(line) > budget:
-                    line = line[:max(0, int(len(line) * .9))]
-                if line:
-                    result.append(line)
-                    seen.add(key)
+            # Use the remaining space even after a short introductory paragraph.
+            prefix = "\n".join(result) + ("\n" if result else "")
+            lo, hi = 0, len(line)
+            while lo + 1 < hi:
+                mid = (lo + hi) // 2
+                if count(prefix + line[:mid]) <= budget:
+                    lo = mid
+                else:
+                    hi = mid
+            if lo:
+                part = line[:lo].rstrip()
+                if part:
+                    result.append(part)
+            # A partial paragraph must still be eligible on another page.
             break
         result.append(line)
         seen.add(key)
@@ -95,14 +109,14 @@ class Arguments(argparse.ArgumentParser):
 
 
 def run(args, fetch):
-    parser = Arguments(prog="read --article", allow_abbrev=False)
+    parser = Arguments(prog="read --article", allow_abbrev=False, add_help=False)
     parser.add_argument("urls", nargs="+")
     parser.add_argument("--article", action="store_true")
     parser.add_argument("--query", default="")
-    parser.add_argument("--budget", type=int, default=400)
+    parser.add_argument("--budget", type=int)
     parser.add_argument("--more", action="store_true")
     opt = parser.parse_intermixed_args(args)
-    if not 32 <= opt.budget <= 8192 or len(opt.urls) > 12:
+    if (opt.budget is not None and not 32 <= opt.budget <= 8192) or len(opt.urls) > 12:
         raise ValueError("Expected 1–12 URLs and 32–8192 tokens per page")
     try:
         import tiktoken
@@ -117,7 +131,7 @@ def run(args, fetch):
     for url in dict.fromkeys(opt.urls):
         try:
             html = fetch(url)
-            limit = opt.budget
+            limit = opt.budget or (400 if unit == "o200k_base" else 1200)
             if opt.more:
                 limit = min(8192, limit * 3)
             page = select(html, opt.query, limit, seen, count)

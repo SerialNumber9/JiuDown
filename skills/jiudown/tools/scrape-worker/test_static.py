@@ -20,6 +20,25 @@ HTML = b"""<title>Test &amp; Demo</title><base href="/files/">
 class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
+        if self.path == "/broken":
+            self.send_header("Content-Length", "999")
+            self.end_headers()
+            self.wfile.write(b"incomplete")
+            return
+        if self.path == "/playlist":
+            self.end_headers()
+            self.wfile.write(b"#EXTM3U\nsegment.ts")
+            return
+        if self.path == "/empty":
+            self.end_headers()
+            return
+        if self.path in ("/brief", "/long", "/blank"):
+            self.end_headers()
+            html = {"/brief": '<meta charset="gb2312"><p>周一休息。</p>',
+                    "/long": '<p>Short introductory paragraph before a longer one.</p><p>' + '这是一段正文。'*200 + '</p>',
+                    "/blank": '<title>Empty</title><nav>no content</nav>'}[self.path]
+            self.wfile.write(html.encode("gb18030" if self.path == "/brief" else "utf8"))
+            return
         if self.path.startswith("/article"):
             self.end_headers()
             self.wfile.write(('<html class="feature-menu-disabled"><title>Demo</title>'
@@ -141,8 +160,59 @@ class StaticTests(unittest.TestCase):
         self.assertIn("error", pages[0])
         self.assertTrue(pages[1]["text"])
 
+    def test_article_gb_short(self):
+        data = self.cli("read", self.url+"brief", "--article")
+        self.assertEqual(data["pages"][0]["text"], "周一休息。")
+
+    def test_article_no_content(self):
+        for url in ("file:///bad", self.url+"blank"):
+            data = self.cli("read", url, "--article", ok=False)
+            self.assertFalse(data["pages"][0].get("text"))
+        self.cli("read", self.url, "--article", "--budget", "bad", ok=False)
+
+    def test_article_fill_budget(self):
+        for options, cap in (([], 1200), (["--budget", "150"], 150)):
+            data = self.cli("read", self.url+"long", "--article", *options)
+            self.assertEqual(data["unit"], "utf8_bytes")
+            page = data["pages"][0]
+            self.assertIn("正文", page["text"])
+            self.assertTrue(page["truncated"])
+            self.assertIn(len(page["text"].encode()), range(cap-2, cap+1))
+
+    def test_download_rejects_bad_media_without_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "clip.mp4"
+            for name in ("", "broken", "playlist", "empty"):
+                with self.subTest(name=name):
+                    self.cli("download", self.url+name, "--out", str(path), ok=False)
+                    self.assertFalse(path.exists())
+
+    def test_extensionless_sources(self):
+        page = Page(self.url)
+        page.feed('<source type="video/mp4" src="/stream?x=1"><audio data-src="/sound">')
+        self.assertEqual([v["kind"] for v in page.resources.values()], ["video", "audio"])
+
+    def test_dynamic_article_uses_rendered_html(self):
+        from unittest.mock import patch
+        from static_cli import run
+        with patch("static_cli.render", return_value="<p>Rendered content for this sample page.</p>") as render:
+            data = run(["read", self.url, "--article", "--dynamic"])
+            self.assertIn("Rendered content", data["pages"][0]["text"])
+            render.assert_called_once_with(self.url)
+
+    def test_dynamic_failure_is_explicit(self):
+        from unittest.mock import patch
+        from static_cli import run
+        with patch("static_cli.render", side_effect=ValueError("timeout")):
+            data = run(["read", self.url, "--dynamic"])
+            self.assertFalse(data["dynamic"])
+            self.assertIn("timeout", data["warning"])
+            self.assertTrue(data["resources"])
+            with self.assertRaises(ValueError):
+                run(["read", self.url+"empty", "--dynamic"])
+
     def test_reject(self):
-        self.cli("read", self.url, "--dynamic", ok=False)
+        self.cli("read", "file:///bad", "--dynamic", ok=False)
         self.cli("read", "file:///etc/hosts", ok=False)
         self.cli("probe", self.url, ok=False)
 

@@ -251,7 +251,7 @@ fn download_once(
     let out_dir = PathBuf::from(&config.download_dir);
     fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
     let direct = matches!(link.format(), "mp4" | "mp3");
-    let template = out_dir.join("%(title).120B)s.%(ext)s");
+    let template = out_dir.join("%(title).120B.%(ext)s");
     let referer = link
         .page_resource
         .as_ref()

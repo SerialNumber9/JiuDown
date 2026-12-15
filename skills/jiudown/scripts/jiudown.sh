@@ -2,7 +2,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$ROOT/../.." 2>/dev/null && pwd || true)"
-if [[ "${1:-}" == read && ( " $* " == *" --preview "* || " $* " == *" --article "* ) ]]; then
+if [[ ( "${1:-}" == read || "${1:-}" == fetch ) && " $* " == *" --dynamic "* && "${JIUDOWN_NATIVE_CAPTURE:-}" != 1 ]] && (command -v python3 >/dev/null || command -v python >/dev/null); then
+  exec "$(command -v python3 || command -v python)" "$ROOT/tools/scrape-worker/static_cli.py" "$@"
+elif [[ "${1:-}" == read && ( " $* " == *" --preview "* || " $* " == *" --article "* ) ]]; then
   if command -v python3 >/dev/null; then
     exec python3 "$ROOT/tools/scrape-worker/static_cli.py" "$@"
   fi
