@@ -15,7 +15,7 @@ from resource_types import MAX_RESOURCES, resource_kind
 NOTICE = ("Only save or reuse content you are authorized to use. "
           "Check copyright and license terms before keeping any resource.")
 LIMIT = 8 * 1024 * 1024
-USAGE = "doctor | read URL [--preview] | fetch URL --out FILE | download URL --out FILE"
+USAGE = "doctor | read URL [--preview | --article] | fetch URL --out FILE | download URL --out FILE"
 
 
 def validate(url):
@@ -113,7 +113,34 @@ def save(path, writer):
             raise
 
 
+def read_html(response):
+    body = response.read(LIMIT + 1)
+    if len(body) > LIMIT:
+        raise ValueError("Page exceeds 8 MiB")
+    encoding = response.headers.get("Content-Encoding", "identity").lower()
+    if encoding in ("gzip", "x-gzip"):
+        with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
+            body = stream.read(LIMIT + 1)
+        if len(body) > LIMIT:
+            raise ValueError("Decoded page exceeds 8 MiB")
+    elif encoding != "identity":
+        raise ValueError("Unsupported page encoding: " + encoding)
+    return body
+
+
+def fetch_article(url):
+    request = Request(validate(url), headers={"User-Agent": "JiuDown/0.2"})
+    with build_opener(Redirects()).open(request, timeout=24) as response:
+        if response.headers.get_content_maintype() != "text" and response.headers.get_content_type() != "application/xhtml+xml":
+            raise ValueError("Expected an HTML or text page")
+        body = read_html(response)
+        return body.decode(response.headers.get_content_charset() or "utf-8", "replace")
+
+
 def run(args):
+    if args[:1] == ["read"] and "--article" in args:
+        import article
+        return article.run(args[1:], fetch_article)
     if args == ["doctor"]:
         return dict(ok=True, runtime="python-static", commands=["read", "fetch", "download"],
                     native=False, dynamic=False)
@@ -133,17 +160,7 @@ def run(args):
         if args[0] == "download":
             save(path, lambda output: shutil.copyfileobj(response, output))
             return dict(path=str(path), bytes=path.stat().st_size)
-        body = response.read(LIMIT + 1)
-        if len(body) > LIMIT:
-            raise ValueError("Page exceeds 8 MiB")
-        encoding = response.headers.get("Content-Encoding", "identity").lower()
-        if encoding in ("gzip", "x-gzip"):
-            with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
-                body = stream.read(LIMIT + 1)
-            if len(body) > LIMIT:
-                raise ValueError("Decoded page exceeds 8 MiB")
-        elif encoding != "identity":
-            raise ValueError("Unsupported page encoding: " + encoding)
+        body = read_html(response)
         page = Page(response.url, compact)
         page.feed(body.decode(response.headers.get_content_charset() or "utf-8", "replace"))
         page.close()
@@ -168,7 +185,7 @@ if __name__ == "__main__":
     try:
         data = run(argv)
         message = dict(command=command, ok=True, data=data)
-        if "--preview" in argv:
+        if "--preview" in argv or "--article" in argv:
             sys.stdout.buffer.write((json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n").encode())
         else:
             print(json.dumps(message))

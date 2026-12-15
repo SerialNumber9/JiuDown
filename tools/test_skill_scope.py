@@ -47,6 +47,7 @@ class InstallScope(unittest.TestCase):
                 self.assertTrue((native / "SKILL.md").is_file())
                 self.assertTrue((native / "scripts/runtime.json").is_file())
                 self.assertTrue((native / "tools/scrape-worker/static_cli.py").is_file())
+                self.assertTrue((native / "tools/scrape-worker/article.py").is_file())
                 subprocess.run(cmd, env=env, cwd=home, capture_output=True, timeout=20, check=True)
                 found.add(".antigravity")
             self.assertEqual(found, {"." + agent for agent in expected})
@@ -86,6 +87,7 @@ class InstallScope(unittest.TestCase):
                 self.assertTrue((skill / "SKILL.md").is_file())
                 self.assertTrue((skill / "scripts/runtime.json").is_file())
                 self.assertTrue((skill / "tools/scrape-worker/preview.py").is_file())
+                self.assertTrue((skill / "tools/scrape-worker/article.py").is_file())
                 self.assertFalse((skill / "target").exists())
                 shortcut = config / "skills/jiudown/SKILL.md"
                 self.assertEqual(shortcut.read_bytes(), (SKILL / "tools/codex-shortcut.md").read_bytes())

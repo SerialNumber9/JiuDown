@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$ROOT/../.." 2>/dev/null && pwd || true)"
-if [[ "${1:-}" == read && " $* " == *" --preview "* ]]; then
+if [[ "${1:-}" == read && ( " $* " == *" --preview "* || " $* " == *" --article "* ) ]]; then
   if command -v python3 >/dev/null; then
     exec python3 "$ROOT/tools/scrape-worker/static_cli.py" "$@"
   fi

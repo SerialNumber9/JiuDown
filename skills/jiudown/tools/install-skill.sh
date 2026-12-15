@@ -146,7 +146,7 @@ for dest in "${destinations[@]}"; do
     cp "$root/.agents/plugins/marketplace.json" "$market/.agents/plugins/"
     cp "$root/skills/.codex-plugin/plugin.json" "$market/skills/.codex-plugin/"
     cp -R "$REPO"/{SKILL.md,LICENSES.md,README.md,references,scripts} "$skill/"
-    cp "$REPO"/tools/scrape-worker/{static_cli.py,resource_types.py,preview.py} "$skill/tools/scrape-worker/"
+    cp "$REPO"/tools/scrape-worker/{static_cli.py,resource_types.py,preview.py,article.py} "$skill/tools/scrape-worker/"
     "$client" plugin marketplace add "$market"
     "$client" plugin add jiudown@jiudown-tools
     template="$REPO/tools/codex-shortcut.md"
@@ -176,7 +176,7 @@ for dest in "${destinations[@]}"; do
     stage="$(mktemp -d "$(dirname "$dest")/.jiudown-XXXXXXXX")"
     mkdir -p "$stage/tools/scrape-worker"
     cp -R "$REPO"/{LICENSES.md,README.md,references,scripts} "$stage/"
-    cp "$REPO"/tools/scrape-worker/{static_cli.py,resource_types.py,preview.py} "$stage/tools/scrape-worker/"
+    cp "$REPO"/tools/scrape-worker/{static_cli.py,resource_types.py,preview.py,article.py} "$stage/tools/scrape-worker/"
     cp "$REPO/SKILL.md" "$stage/"
     mv "$stage" "$dest"
     echo "Installed: $dest"

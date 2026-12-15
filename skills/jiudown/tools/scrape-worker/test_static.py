@@ -20,6 +20,15 @@ HTML = b"""<title>Test &amp; Demo</title><base href="/files/">
 class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
+        if self.path.startswith("/article"):
+            self.end_headers()
+            self.wfile.write(('<html class="feature-menu-disabled"><title>Demo</title>'
+                              '<nav>navigation links should never appear on screen</nav>'
+                              '<p>Plain text about something that is unrelated.</p>'
+                              '<p>这是有关光合作用原理的简短文字说明，介绍能量转换。</p>'
+                              '<p>Read <a class="reference internal">the linked term</a> in this paragraph now.</p>'
+                              '</html>').encode())
+            return
         if self.path == "/gzip":
             self.send_header("Content-Encoding", "gzip")
             self.end_headers()
@@ -110,6 +119,27 @@ class StaticTests(unittest.TestCase):
             path.unlink()
             self.cli("download", self.url + "a", "--out", path)
             self.assertEqual(path.read_bytes(), b"test")
+
+    def test_article(self):
+        data = self.cli("read", self.url+"article", self.url+"article2", "--article")
+        first, second = data["pages"]
+        self.assertEqual(first["title"], "Demo")
+        self.assertIn("the linked term", first["text"])
+        self.assertNotIn("navigation", first["text"])
+        self.assertFalse(second["text"])
+
+    def test_article_budget(self):
+        args = ("read", self.url+"article", "--article", "--query", "光合作用", "--budget", "64")
+        short = self.cli(*args)["pages"][0]
+        self.assertTrue(short["truncated"])
+        self.assertIn("光合作用", short["text"])
+        self.assertLessEqual(len(short["text"].encode()), 64)
+        self.assertGreater(len(self.cli(*args, "--more")["pages"][0]["text"]), len(short["text"]))
+
+    def test_article_partial(self):
+        pages = self.cli("read", "file:///bad", self.url+"article", "--article")["pages"]
+        self.assertIn("error", pages[0])
+        self.assertTrue(pages[1]["text"])
 
     def test_reject(self):
         self.cli("read", self.url, "--dynamic", ok=False)

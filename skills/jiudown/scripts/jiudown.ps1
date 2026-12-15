@@ -13,7 +13,7 @@ function Invoke-StaticSkill {
 }
 
 # The pinned native CLI predates the compact preview command.
-if ($args[0] -eq 'read' -and $args -contains '--preview') {
+if ($args[0] -eq 'read' -and ($args -contains '--preview' -or $args -contains '--article')) {
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
     Invoke-StaticSkill @args
 }
