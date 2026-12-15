@@ -89,6 +89,22 @@ From `skills/jiudown`, run the following command with Python 3.9+ installed. No 
 bash scripts/jiudown.sh read "https://www.youtube.com/watch?v=jNQXAC9IVRw" --preview
 ```
 
+### Local retest with shorter instructions
+
+**With preview mode held constant, shorter instructions reduced estimated input by 63.19%–63.42% across ten pages.** We distributed 13 public URLs across four local installs and requested HTML, full results and previews separately. Ten titles and non-placeholder preview URLs matched. Three pages had no usable cover. Full responses totaled 5,688 tokens for the ten matches, compared with 830 for previews. Both columns use the same preview responses and one instruction load per session.
+
+| Entry | Previous instructions + previews | Short instructions + previews | Reduction |
+| --- | ---: | ---: | ---: |
+| Codex | 3,196 | 1,169 | 63.42% |
+| Codex `$jiudown` | 3,314 | 1,220 | 63.19% |
+| Claude Code | 3,047 | 1,120 | 63.24% |
+| DSH | 3,047 | 1,120 | 63.24% |
+| Antigravity | 3,196 | 1,169 | 63.42% |
+
+Estimates use the `o200k_base` method below, shared tool outputs and per-entry instruction lengths. The released Alpha 3 still uses the previous instructions. This local test does not measure built-in browsing tools or billing.
+
+### Alpha 3 release baseline
+
 **Alpha 3 preview mode reduced tool output by 85.31% in this test.** We requested the same 13 public URLs separately with the updated native Windows `read` and Python `read --preview`. Both returned all 13 titles. Totals include only the 10 URLs whose titles and preview URLs matched the page snapshots.
 
 | Site | Matched / tested | Full output | Preview output | Savings |

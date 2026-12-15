@@ -10,6 +10,16 @@ Reports runtime mode, resolved paths and missing components. In native-lazy mode
 {"ok":true,"command":"doctor","data":{"ok":true,"missing":[]}}
 ```
 
+## Quick lookups
+
+- `CLI read URL --preview` returns only the title, preview image URL (possibly null), and copyright notice via Python 3.9+. No dynamic mode. A preview is not the original file.
+- `CLI x-profile URL` lists original images and high-bitrate MP4s with a creator folder name.
+- `CLI pixiv PID_OR_URL` discovers Pixiv artwork or profile resources.
+- `CLI magnet-search QUERY` ranks public results by swarm health. Recommendations do not imply consent.
+- `CLI project help` lists native project commands. Windows x64 components are installed on demand. Use `CLI install-runtime --yes` only on request.
+- In Python static mode, only static read, fetch and single-file downloads are available. Check [components](components.md) for runtime details.
+- If discovery fails, inspect the error, HTTP status and truncation flag. Ask before dynamic rendering. Do not bypass access controls.
+
 ## `read <URL> [--dynamic]`
 
 Reads a web page with the bundled static scraper and returns structured JSON. No browser window is opened. Every result includes `copyright_notice`; agents must show it before extraction and repeat it before resource selection/download.

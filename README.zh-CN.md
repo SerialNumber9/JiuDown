@@ -89,6 +89,22 @@ powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents 
 powershell -NoProfile -File scripts/jiudown.ps1 read "https://www.youtube.com/watch?v=jNQXAC9IVRw" --preview
 ```
 
+### 精简技能说明后的本地复测
+
+**固定使用预览模式，精简说明让 10 页合计输入减少 63.19%–63.42%。** 在四个本地安装目录间分配 13 个公开地址，每个地址分别请求完整 HTML、完整读取和预览。10 项标题与非占位预览 URL 均匹配，另 3 项无有效封面。对这 10 项，完整 JSON 共 5,688 token，预览 JSON 共 830 token。下表固定使用同一批预览输出，每个会话只加载一次说明。
+
+| 入口 | 旧说明 + 预览 | 新说明 + 预览 | 减少 |
+| --- | ---: | ---: | ---: |
+| Codex | 3,196 | 1,169 | 63.42% |
+| Codex `$jiudown` | 3,314 | 1,220 | 63.19% |
+| Claude Code | 3,047 | 1,120 | 63.24% |
+| DSH | 3,047 | 1,120 | 63.24% |
+| Antigravity | 3,196 | 1,169 | 63.42% |
+
+按下文的 `o200k_base` 口径估算。各行共用工具输出，按入口计算说明长度。精简版说明仅在本地测试，已发布的 Alpha 3 仍使用原说明。未测客户端内置网页工具或实际账单。
+
+### Alpha 3 发布时的基线
+
 **Alpha 3 实测，精简模式减少了 85.31% 的工具输出。** 用新版 Windows 原生 `read` 和 Python `read --preview` 分别请求相同的 13 个公开地址。两者都返回了 13 个标题。下表只统计标题和预览地址均与页面快照相符的 10 项。
 
 | 站点 | 有效 / 测试 | 完整输出 | 精简输出 | 节省 |
