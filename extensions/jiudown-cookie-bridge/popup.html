@@ -42,6 +42,9 @@
       color: inherit;
       font-size: 12px;
     }
+    input.port {
+      flex: 0 0 76px;
+    }
     button {
       width: 100%;
       padding: 8px 10px;
@@ -50,15 +53,10 @@
       cursor: pointer;
       font-weight: 600;
       font-size: 13px;
-      margin-bottom: 6px;
     }
     button.primary {
       background: #2563eb;
       color: #fff;
-    }
-    button.secondary {
-      background: rgba(128, 128, 128, 0.2);
-      color: inherit;
     }
     button:disabled {
       opacity: 0.5;
@@ -67,24 +65,23 @@
     .hint {
       font-size: 11px;
       opacity: 0.72;
-      margin-top: 6px;
+      margin-top: 8px;
     }
   </style>
 </head>
 <body>
   <h1>JiuDown Cookie Bridge</h1>
-  <div id="status" class="status">正在检测当前浏览器的 X 登录状态…</div>
+  <div id="status" class="status">请输入终端显示的一次性配对 Token 后点击授权同步。</div>
 
   <div class="row">
-    <input id="port" type="text" value="18427" placeholder="端口 (18427)" />
-    <input id="token" type="text" value="" placeholder="一次性 Token (可选)" />
+    <input id="port" class="port" type="text" value="18427" placeholder="端口" />
+    <input id="token" type="password" value="" placeholder="必填：一次性配对 Token" autocomplete="off" />
   </div>
 
-  <button id="syncBtn" class="primary" disabled>授权同步 X Cookie 到本机 JiuDown</button>
-  <button id="copyBtn" class="secondary" disabled>复制 x-auth 导入命令</button>
+  <button id="syncBtn" class="primary" disabled>授权同步 X 登录态到本机 JiuDown</button>
 
   <div class="hint">
-    仅在你主动点击按钮时读取 x.com Cookie 并发送至本机 127.0.0.1，不会自动后台上传。
+    仅在你主动点击按钮时读取 x.com 的 auth_token 与 ct0，通过一次性 Token 发送至本机 127.0.0.1，不写入剪贴板，不自动后台上传。
   </div>
 
   <script src="popup.js"></script>

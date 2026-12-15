@@ -2,15 +2,12 @@
   "manifest_version": 3,
   "name": "JiuDown Cookie Bridge",
   "version": "0.1.0",
-  "description": "Explicitly sync your logged-in X session cookies to local JiuDown CLI/App on user click.",
+  "description": "Explicitly sync X auth_token and ct0 to local JiuDown with a mandatory one-time pairing token.",
   "permissions": [
     "cookies"
   ],
   "host_permissions": [
     "https://x.com/*",
-    "https://*.x.com/*",
-    "https://twitter.com/*",
-    "https://*.twitter.com/*",
     "http://127.0.0.1/*"
   ],
   "action": {
