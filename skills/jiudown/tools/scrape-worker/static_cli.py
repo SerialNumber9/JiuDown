@@ -6,7 +6,7 @@ import shutil
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote, urldefrag, urljoin, urlsplit
+from urllib.parse import quote, unquote, urldefrag, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from preview import placeholder, preview
@@ -23,7 +23,15 @@ def validate(url):
     if (parts.scheme not in ("http", "https") or not parts.hostname
             or parts.username is not None or len(url) > 16384):
         raise ValueError("Expected an HTTP(S) URL without credentials")
-    return url
+    # Preserve existing escapes and reserved delimiters in signed links.
+    if not parts.netloc.isascii():
+        host = parts.hostname.encode("idna").decode("ascii")
+        port = "" if parts.port is None else f":{parts.port}"
+        url = parts._replace(netloc=host + port).geturl()
+    encoded = quote(url, safe=":/?#[]@!$&'()*+,;=%")
+    if len(encoded) > 16384:
+        raise ValueError("Encoded URL too long")
+    return encoded
 
 
 class Redirects(HTTPRedirectHandler):

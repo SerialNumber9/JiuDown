@@ -49,6 +49,11 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(result["ok"], ok)
         return result.get("data")
 
+    def test_unicode_url(self):
+        data = self.cli("read", self.url + "长江?q=市+%20&v=1")
+        self.assertEqual(data["url"], self.url + "%E9%95%BF%E6%B1%9F?q=%E5%B8%82+%20&v=1")
+        self.cli("read", "https://user@example.org/上海市", ok=False)
+
     def test_doctor(self):
         self.assertEqual(self.cli("doctor")["runtime"], "python-static")
 

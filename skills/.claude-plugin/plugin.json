@@ -1,6 +1,6 @@
 {
   "name": "jiudown",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Read web pages, inspect resources and download selected files locally with JiuDown.",
   "author": {
     "name": "JiuDown"
