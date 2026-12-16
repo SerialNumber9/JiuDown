@@ -207,10 +207,41 @@ impl Group {
 
     fn ready(&self, folder: &Path) -> bool {
         self.files.iter().all(|member| {
-            fs::symlink_metadata(folder.join(&member.name))
-                .is_ok_and(|meta| meta.is_file() && meta.len() == member.size)
+            let path = folder.join(&member.name);
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                return false;
+            };
+            if !meta.is_file() || meta.len() != member.size {
+                return false;
+            }
+            verify_file_sha256(&path, &member.sha256)
         })
     }
+}
+
+fn verify_file_sha256(path: &Path, expected_hex: &str) -> bool {
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut sha = digest::Context::new(&digest::SHA256);
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let Ok(count) = file.read(&mut buffer) else {
+            return false;
+        };
+        if count == 0 {
+            break;
+        }
+        sha.update(&buffer[..count]);
+    }
+    sha.finish()
+        .as_ref()
+        .iter()
+        .zip(expected_hex.as_bytes().as_chunks::<2>().0)
+        .all(|(byte, pair)| {
+            const HEX: &[u8] = b"0123456789abcdef";
+            pair[0] == HEX[(byte >> 4) as usize] && pair[1] == HEX[(byte & 0x0f) as usize]
+        })
 }
 
 impl Member {

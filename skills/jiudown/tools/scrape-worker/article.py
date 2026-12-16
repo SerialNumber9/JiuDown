@@ -28,6 +28,7 @@ class Article(HTMLParser):
             self.rows.extend(text[i:i+700] for i in range(0, len(text), 700))
         elif text and self.tag in ("p", "li", "pre", "dd", "td", "main", "article", "body", "div", ""):
             if text.casefold().strip(".… ") not in {"login", "log in", "sign in", "loading", "登录", "加载中"}:
+                self.rows.append(text)
                 self.brief.append(text)
 
     def handle_starttag(self, tag, attrs):
@@ -70,8 +71,6 @@ def select(html, query, budget, seen, count):
     parser.flush()
     keys = terms(query)
     rows = list(dict.fromkeys(parser.rows or parser.brief))
-    if keys and parser.rows:
-        rows.extend(line for line in dict.fromkeys(parser.brief) if keys & terms(line))
     if keys:
         rows.sort(key=lambda line: -len(keys & terms(line)))
     result = []

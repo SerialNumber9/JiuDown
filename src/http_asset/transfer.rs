@@ -458,6 +458,7 @@ fn parallel_range_download_with_options(
     if total < min_size {
         return None;
     }
+    let expected_etag = strong_etag(head.headers())?;
     let name =
         response_filename(head.headers()).unwrap_or_else(|| filename(head.url().as_str()));
 
@@ -482,6 +483,7 @@ fn parallel_range_download_with_options(
             let downloaded = &downloaded;
             let failed = &failed;
             let last_update = &last_update;
+            let expected_etag = expected_etag.as_str();
             scope.spawn(move || {
                 let mut buffer = vec![0u8; WORKER_BUFFER_BYTES];
                 loop {
@@ -506,6 +508,7 @@ fn parallel_range_download_with_options(
                         claimed,
                         scheduler,
                         total,
+                        &expected_etag,
                         id,
                         tx,
                         downloaded,
@@ -537,6 +540,51 @@ fn parallel_range_download_with_options(
     Some((name, total))
 }
 
+fn strong_etag(headers: &reqwest::header::HeaderMap) -> Option<String> {
+    let raw = headers.get(reqwest::header::ETAG)?.to_str().ok()?.trim();
+    if raw.len() < 2 || raw.starts_with("W/") || raw.starts_with("w/") {
+        return None;
+    }
+    if raw.starts_with('"') && raw.ends_with('"') {
+        Some(raw.to_owned())
+    } else {
+        None
+    }
+}
+
+fn verify_content_range(
+    headers: &reqwest::header::HeaderMap,
+    expected_start: u64,
+    expected_end: u64,
+    expected_total: u64,
+) -> bool {
+    let Some(raw) = headers
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+    else {
+        return false;
+    };
+    let Some(rest) = raw.trim().strip_prefix("bytes ") else {
+        return false;
+    };
+    let Some((range_part, total_part)) = rest.split_once('/') else {
+        return false;
+    };
+    let Some((start_s, end_s)) = range_part.split_once('-') else {
+        return false;
+    };
+    let Ok(start) = start_s.trim().parse::<u64>() else {
+        return false;
+    };
+    let Ok(end) = end_s.trim().parse::<u64>() else {
+        return false;
+    };
+    let Ok(total) = total_part.trim().parse::<u64>() else {
+        return false;
+    };
+    start == expected_start && end == expected_end && total == expected_total
+}
+
 #[allow(clippy::too_many_arguments)]
 fn download_claimed_range(
     http: &Client,
@@ -546,6 +594,7 @@ fn download_claimed_range(
     claimed: ClaimedRange,
     scheduler: &Mutex<RangeScheduler>,
     total: u64,
+    expected_etag: &str,
     id: &str,
     tx: &Sender<Event>,
     downloaded: &AtomicU64,
@@ -556,10 +605,17 @@ fn download_claimed_range(
     let expected = claimed.end - claimed.start + 1;
     let mut response = with_referer(http.get(&link.url), link)
         .header(ACCEPT_ENCODING, "identity")
+        .header(reqwest::header::IF_RANGE, expected_etag)
         .header(RANGE, format!("bytes={}-{}", claimed.start, claimed.end))
         .send()
         .map_err(|_| ())?;
     if response.status() != StatusCode::PARTIAL_CONTENT {
+        return Err(());
+    }
+    if strong_etag(response.headers()).as_deref() != Some(expected_etag) {
+        return Err(());
+    }
+    if !verify_content_range(response.headers(), claimed.start, claimed.end, total) {
         return Err(());
     }
     if response
@@ -821,7 +877,7 @@ mod tests {
 
                     if request_line.starts_with("HEAD ") {
                         let header = format!(
-                            "HTTP/1.1 200 OK\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+                            "HTTP/1.1 200 OK\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
                             data.len()
                         );
                         stream.write_all(header.as_bytes()).expect("write head");
@@ -832,7 +888,7 @@ mod tests {
                         let slice = &data[start..=end];
                         range_counter.fetch_add(1, Ordering::Relaxed);
                         let header = format!(
-                            "HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+                            "HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
                             data.len(),
                             slice.len()
                         );
@@ -1039,7 +1095,7 @@ mod tests {
 
                             if request_line.starts_with("HEAD ") {
                                 let header = format!(
-                                    "HTTP/1.1 200 OK\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+                                    "HTTP/1.1 200 OK\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
                                     data.len()
                                 );
                                 let _ = stream.write_all(header.as_bytes());
@@ -1052,7 +1108,7 @@ mod tests {
                                 let slice = &data[start..=end];
                                 range_counter.fetch_add(1, Ordering::Relaxed);
                                 let header = format!(
-                                    "HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+                                    "HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
                                     data.len(),
                                     slice.len()
                                 );
@@ -1118,5 +1174,25 @@ mod tests {
         let downloaded = fs::read(&target).expect("read output");
         assert_eq!(downloaded, payload);
         drop(dir);
+    }
+
+    #[test]
+    fn strong_etag_and_content_range_validation_rejects_mismatches() {
+        let mut h = reqwest::header::HeaderMap::new();
+        assert_eq!(strong_etag(&h), None);
+        h.insert(reqwest::header::ETAG, "W/\"abc\"".parse().unwrap());
+        assert_eq!(strong_etag(&h), None);
+        h.insert(reqwest::header::ETAG, "\"abc123\"".parse().unwrap());
+        assert_eq!(strong_etag(&h).as_deref(), Some("\"abc123\""));
+
+        assert!(!verify_content_range(&h, 0, 99, 1000));
+        h.insert(
+            reqwest::header::CONTENT_RANGE,
+            "bytes 0-99/1000".parse().unwrap(),
+        );
+        assert!(verify_content_range(&h, 0, 99, 1000));
+        assert!(!verify_content_range(&h, 1, 99, 1000));
+        assert!(!verify_content_range(&h, 0, 98, 1000));
+        assert!(!verify_content_range(&h, 0, 99, 999));
     }
 }
