@@ -327,6 +327,19 @@ fn is_allowed_bridge_origin(origin: &str) -> bool {
     !host.is_empty() && !host.contains('/') && !host.contains('\r') && !host.contains('\n')
 }
 
+fn bridge_challenge_proof(token: &str, nonce: &str) -> String {
+    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
+    ctx.update(token.as_bytes());
+    ctx.update(b":");
+    ctx.update(nonce.as_bytes());
+    let digest = ctx.finish();
+    let mut out = String::with_capacity(64);
+    for b in digest.as_ref() {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
 pub fn listen_x_auth_bridge(
     port: u16,
     expected_token: &str,
@@ -396,12 +409,15 @@ pub fn listen_x_auth_bridge(
 
                 let mut origin_header: Option<&str> = None;
                 let mut provided_token = "";
+                let mut challenge_nonce = "";
                 for line in head_str.lines().skip(1) {
                     if let Some((k, v)) = line.split_once(':') {
                         if k.trim().eq_ignore_ascii_case("origin") {
                             origin_header = Some(v.trim());
                         } else if k.trim().eq_ignore_ascii_case("x-jiudown-token") {
                             provided_token = v.trim();
+                        } else if k.trim().eq_ignore_ascii_case("x-jiudown-challenge") {
+                            challenge_nonce = v.trim();
                         }
                     }
                 }
@@ -409,7 +425,7 @@ pub fn listen_x_auth_bridge(
                 // Strictly require a browser extension Origin; reject missing or web origins
                 let cors_header = match origin_header {
                     Some(origin) if is_allowed_bridge_origin(origin) => format!(
-                        "Access-Control-Allow-Origin: {origin}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, X-JiuDown-Token\r\nConnection: close\r\n"
+                        "Access-Control-Allow-Origin: {origin}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, X-JiuDown-Token, X-JiuDown-Challenge\r\nConnection: close\r\n"
                     ),
                     _ => {
                         let msg = "Forbidden origin (browser extension origin required)";
@@ -424,6 +440,25 @@ pub fn listen_x_auth_bridge(
 
                 if first_line.starts_with("OPTIONS ") {
                     let resp = format!("HTTP/1.1 204 No Content\r\n{cors_header}\r\n");
+                    let _ = stream.write_all(resp.as_bytes());
+                    continue;
+                }
+                if first_line.starts_with("GET /x-auth/verify") {
+                    if challenge_nonce.len() < 8 || challenge_nonce.len() > 128 {
+                        let msg = "Invalid X-JiuDown-Challenge";
+                        let resp = format!(
+                            "HTTP/1.1 400 Bad Request\r\n{cors_header}Content-Length: {}\r\n\r\n{msg}",
+                            msg.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                        continue;
+                    }
+                    let proof = bridge_challenge_proof(expected_token, challenge_nonce);
+                    let msg = format!("{{\"ok\":true,\"proof\":\"{proof}\"}}");
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\n{cors_header}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{msg}",
+                        msg.len()
+                    );
                     let _ = stream.write_all(resp.as_bytes());
                     continue;
                 }

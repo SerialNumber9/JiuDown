@@ -36,6 +36,22 @@ function toNetscape(cookies) {
   return lines.join("\n") + "\n";
 }
 
+async function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function randomNonceHex() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 syncBtn.addEventListener("click", async () => {
   const port = (portEl.value || "18427").trim();
   const token = (tokenEl.value || "").trim();
@@ -45,8 +61,29 @@ syncBtn.addEventListener("click", async () => {
   }
 
   syncBtn.disabled = true;
-  statusEl.textContent = "正在读取 x.com 最小登录凭据（auth_token / ct0）…";
+  statusEl.textContent = `正在双向校验本机 JiuDown 身份（127.0.0.1:${port}）…`;
   try {
+    const nonce = randomNonceHex();
+    const expectedProof = await sha256Hex(`${token}:${nonce}`);
+    const verifyResp = await fetch(`http://127.0.0.1:${port}/x-auth/verify`, {
+      method: "GET",
+      headers: { "X-JiuDown-Challenge": nonce },
+    });
+    const verifyText = await verifyResp.text();
+    if (!verifyResp.ok) {
+      throw new Error(verifyText || `身份校验失败（HTTP ${verifyResp.status}）`);
+    }
+    let verifyData;
+    try {
+      verifyData = JSON.parse(verifyText);
+    } catch {
+      throw new Error("本机身份校验响应格式异常，已中止发送凭据");
+    }
+    if (!verifyData || verifyData.ok !== true || verifyData.proof !== expectedProof) {
+      throw new Error("本机端口身份校验不匹配（可能被其他程序占用或 Token 错误），已拒绝发送凭据");
+    }
+
+    statusEl.textContent = "身份校验通过，正在读取 x.com 最小登录凭据（auth_token / ct0）…";
     const cookies = await readMinimalXCookies();
     if (!cookies.some((c) => c.name === "auth_token" && c.value)) {
       statusEl.textContent = "未检测到 X 登录态，请先在当前浏览器登录 x.com。";

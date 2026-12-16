@@ -182,6 +182,7 @@ impl<'a> Transfer<'a> {
         } else if track.protection.is_none() && self.limit == 0 && track.part_count() >= 2 {
             let all_parts: Vec<(&Part, PartKind)> = parts.map(|(part, kind, _)| (part, kind)).collect();
             let http = self.http;
+            const MAX_PIPELINE_SEGMENT_BYTES: u64 = 64 * 1024 * 1024;
             let link = self.link;
             let protocol = self.protocol;
             pipeline::run_pipeline(
@@ -192,12 +193,28 @@ impl<'a> Transfer<'a> {
                     let (part, _) = all_parts[idx];
                     let mut reply = open_part(http, link, part, None, 0)
                         .map_err(|error| Failure::Transfer(format!("{protocol} 分片 {} {error}", idx + 1)))?;
+                    if reply.length.is_some_and(|len| len > MAX_PIPELINE_SEGMENT_BYTES) {
+                        return Err(Failure::Transfer(format!(
+                            "{protocol} 分片 {} 超过单分片大小上限（64 MiB）",
+                            idx + 1
+                        )));
+                    }
                     let mut data = Vec::with_capacity(
                         reply.length.unwrap_or(0).min(16 * 1024 * 1024) as usize,
                     );
-                    reply.body.read_to_end(&mut data).map_err(|err| {
-                        Failure::Transfer(format!("{protocol} 分片 {} {err}", idx + 1))
-                    })?;
+                    reply
+                        .body
+                        .take(MAX_PIPELINE_SEGMENT_BYTES + 1)
+                        .read_to_end(&mut data)
+                        .map_err(|err| {
+                            Failure::Transfer(format!("{protocol} 分片 {} {err}", idx + 1))
+                        })?;
+                    if data.len() as u64 > MAX_PIPELINE_SEGMENT_BYTES {
+                        return Err(Failure::Transfer(format!(
+                            "{protocol} 分片 {} 超过单分片大小上限（64 MiB）",
+                            idx + 1
+                        )));
+                    }
                     Ok::<_, Failure>(data)
                 },
                 |idx, data| {
