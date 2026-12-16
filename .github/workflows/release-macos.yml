@@ -1,0 +1,81 @@
+name: Build & Test macOS
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag to attach the macOS archive to (e.g. v0.1.4-alpha.1)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  macos-arm64:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests on macOS
+        run: cargo test --bins --lib
+
+      - name: Build release binaries (GUI + CLI)
+        run: cargo build --release --bins
+
+      - name: Smoke test jiudown-cli on macOS
+        run: |
+          ./target/release/jiudown-cli help
+          ./target/release/jiudown-cli doctor
+
+      - name: Package macOS arm64 archive
+        id: pkg
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            if [[ -n "${{ inputs.tag }}" ]]; then
+              TAG="${{ inputs.tag }}"
+            else
+              TAG="dev-${GITHUB_SHA::7}"
+            fi
+          fi
+          DIR="JiuDown-${TAG}-macos-arm64"
+          ARCHIVE="${DIR}.tar.gz"
+          mkdir -p "dist/${DIR}"
+          cp target/release/jiudown target/release/jiudown-cli LICENSE README.md "dist/${DIR}/"
+          chmod +x "dist/${DIR}/jiudown" "dist/${DIR}/jiudown-cli"
+          tar -C dist -czf "dist/${ARCHIVE}" "${DIR}"
+          shasum -a 256 "dist/${ARCHIVE}" | tee "dist/${ARCHIVE}.sha256"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "archive=dist/${ARCHIVE}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jiudown-macos-arm64
+          path: |
+            ${{ steps.pkg.outputs.archive }}
+            ${{ steps.pkg.outputs.archive }}.sha256
+
+      - name: Attach archive to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.pkg.outputs.tag }}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${{ steps.pkg.outputs.archive }}" --clobber
+          else
+            echo "Release ${TAG} does not exist yet; skipping release upload."
+          fi
