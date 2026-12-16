@@ -7,7 +7,7 @@
 **A download plugin for AI agents. Read web pages, preview available files and save what you choose.**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6.svg)](#)
 [![Rust](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](Cargo.toml)
 
 **English** | [简体中文](README.zh-CN.md)
@@ -90,10 +90,10 @@ For other compatible agents, install only [skills/jiudown](skills/jiudown) in th
 | Area | Highlights |
 | :--- | :--- |
 | **Video & Audio** | Inspects available qualities before downloading; per-link quality, container (`mp4` / `flv` / `mp3` / `wav` / original stream), and channel selection; native Rust support for HLS, DASH, direct MP4/WebM/MKV, and common audio formats. |
-| **X & Pixiv Batch Scrapers** | Paste any X profile (`https://x.com/<username>`) or Pixiv artwork/artist (`https://www.pixiv.net/artworks/<pid>`, `pid:<id>`, `https://www.pixiv.net/users/<uid>`) to fetch all original images & highest-bitrate MP4 videos, with **one-click download all** and per-creator folder organization. |
+| **X & Pixiv Batch Scrapers** | Paste any X profile (`https://x.com/<username>`) or Pixiv artwork/artist (`https://www.pixiv.net/artworks/<pid>`, `pid:<id>`, `https://www.pixiv.net/users/<uid>`) to fetch original images & highest-bitrate MP4 videos, with **one-click download all** and per-creator folders. Public X content works without login popups; authorized full/restricted scraping is supported via the bundled MV3 extension (`extensions/jiudown-cookie-bridge`) + `jiudown-cli x-auth --listen` (mandatory one-time token, extension-only CORS, Windows DPAPI / Unix `0600` storage). |
 | **BitTorrent & Fastest Magnet Search** | Supports BT v1, hybrid, and v2 magnet links plus drag-and-drop `.torrent` files with selective file downloading. Entering a catalog code (e.g. `ABC-123`) searches public indexers in parallel and ranks the **⚡ fastest source** by seeder count and swarm health. |
 | **Web Resource & Feed Discovery** | Optional static and dynamic (Edge/Chrome CDP) web resource scraping, optional Scrapling worker support, and native RSS 2.0 / Media RSS / Atom / JSON Feed enclosure parsing. |
-| **Reliable & Minimal** | Concurrent download queue, speed limiting, strong-ETag HTTP resume, retry, system tray background mode, `Ctrl + Enter` quick resolve, and both Portable and Setup Windows builds. |
+| **Fast, Reliable & Low-Memory** | Work-stealing range downloads with strict `Content-Range` + strong `ETag` validation and fixed-buffer positional `seek_write`/`write_at`; shared HTTP/2 adaptive pool + AIMD batch concurrency; HLS/DASH streaming segment pipeline with `-c copy` remux; GUI list pagination & Windows tray working-set trim; Portable and Setup builds. |
 
 ## 🚀 GUI Usage
 
@@ -115,7 +115,7 @@ For other compatible agents, install only [skills/jiudown](skills/jiudown) in th
 | :--- | :--- | :--- | :--- |
 | **Windows x64** | ✅ Verified | ✅ Verified | `Setup.exe` / `Portable.exe` |
 | **Linux x86_64** | ✅ Verified (Ubuntu X11/Wayland + D-Bus tray) | ✅ Verified | `linux-x86_64.tar.gz` |
-| **macOS** | ⚠️ Source-compatible (untested) | ⚠️ Source-compatible (untested) | Build from source |
+| **macOS x86_64** | ⚠️ CI-built (GUI manual test pending) | ✅ CI-verified (`macos-15-intel`) | `macos-x86_64.tar.gz` |
 
 ## ⌨️ Native CLI (`jiudown-cli`)
 

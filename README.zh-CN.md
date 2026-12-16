@@ -7,7 +7,7 @@
 **面向 AI Agent 的下载插件。读取网页、列出可下载资源，按需保存到本地。**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6.svg)](#)
 [![Rust](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](Cargo.toml)
 
 [English](README.md) | **简体中文**
@@ -90,10 +90,10 @@ powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents 
 | 模块 | 能力说明 |
 | :--- | :--- |
 | **视频与音频** | 先解析可用清晰度，再逐条选择画质、封装格式（`mp4` / `flv` / `mp3` / `wav` / 原始音视频）与声道；支持原生 HLS、DASH、MP4/WebM/MKV 直链与常见音频直链。 |
-| **X 与 Pixiv 批量抓取** | 直接粘贴 X 博主主页（`https://x.com/<username>`）或 Pixiv 作品/画师（`https://www.pixiv.net/artworks/<pid>`、`pid:<id>`、`https://www.pixiv.net/users/<uid>`），批量提取全部原图与最高码率 MP4 视频，支持**一键全部下载**并自动按作者归类到独立子文件夹。 |
+| **X 与 Pixiv 批量抓取** | 直接粘贴 X 博主主页（`https://x.com/<username>`）或 Pixiv 作品/画师（`https://www.pixiv.net/artworks/<pid>`、`pid:<id>`、`https://www.pixiv.net/users/<uid>`），批量提取原图与最高码率 MP4 视频，支持**一键全部下载**并自动按作者归类。X 公开内容默认免登录、无弹窗抓取；如需全量/受限内容，可通过内置 MV3 扩展（`extensions/jiudown-cookie-bridge`）+ `jiudown-cli x-auth --listen` 显式授权同步（强制一次性 Token、仅放行扩展来源、Windows DPAPI / Unix `0600` 保护）。 |
 | **BitTorrent 与番号磁力检索** | 支持 BT v1 / 混合 / 纯 v2 磁力链与本地 `.torrent` 拖入，可勾选单文件下载；输入编号（如 `ABC-123`）自动多源并行检索磁力链，按做种/下载健康度智能推荐 **⚡ 最速下载源**。 |
 | **网页资源与订阅抓取** | 支持静态网页资源发现、Edge/Chrome 动态渲染抓取、可选 Scrapling 兼容组件，以及 RSS 2.0 / Media RSS / Atom / JSON Feed 附件解析。 |
-| **可靠传输与极简体验** | 支持队列并发、限速、断点续传（强 ETag 校验）、失败重试、系统托盘后台下载、`Ctrl + Enter` 快捷解析与便携/安装双版本分发。 |
+| **高速传输与低内存优化** | 动态分片窃取（Work-Stealing）+ 严格 `Content-Range` 与强 `ETag` 校验 + 固定缓冲定位写盘（`seek_write`/`write_at`）；全局 HTTP/2 自适应连接池 + AIMD 自适应并发；HLS/DASH 滑动窗口流式刷盘与 `-c copy` 零重编码；GUI 大列表分页渲染与托盘内存回收；提供安装版与便携版。 |
 
 ## 🚀 桌面端 GUI 使用指南
 
@@ -115,7 +115,7 @@ powershell -NoProfile -File skills/jiudown/tools/install-skill-fast.ps1 -Agents 
 | :--- | :--- | :--- | :--- |
 | **Windows x64** | ✅ 已实测 | ✅ 已实测 | `Setup.exe` / `Portable.exe` |
 | **Linux x86_64** | ✅ 已实测（Ubuntu X11/Wayland + D-Bus 托盘） | ✅ 已实测 | `linux-x86_64.tar.gz` |
-| **macOS** | ⚠️ 已做 Unix 源码适配（未实机测试） | ⚠️ 已做 Unix 源码适配（未实机测试） | 需从源码编译 |
+| **macOS x86_64** | ⚠️ 已通过 CI 编译（待真机 GUI 实测） | ✅ 已通过 CI 实测（`macos-15-intel`） | `macos-x86_64.tar.gz` |
 
 ## ⌨️ 独立原生 CLI（`jiudown-cli`）
 
