@@ -53,7 +53,7 @@ try {
     Invoke-StaticSkill @args
     exit $LASTEXITCODE
 }
-if ($args[0] -in 'project','pixiv','get','x-auth') {
+if ($args[0] -in 'project','pixiv','get','auth','x-auth') {
     $projectArgs = @($args)
     if ($args[0] -eq 'project') { $projectArgs = @($args | Select-Object -Skip 1) }
     & $manager project

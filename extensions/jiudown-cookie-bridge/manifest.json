@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "JiuDown Cookie Bridge",
-  "version": "0.1.0",
-  "description": "Explicitly sync X auth_token and ct0 to local JiuDown with a mandatory one-time pairing token.",
+  "version": "0.2.0",
+  "description": "Explicitly sync logged-in cookies for the selected site to local JiuDown with mandatory mutual token verification.",
   "permissions": [
-    "cookies"
+    "cookies",
+    "activeTab"
   ],
   "host_permissions": [
-    "https://x.com/*",
+    "https://*/*",
     "http://127.0.0.1/*"
   ],
   "action": {

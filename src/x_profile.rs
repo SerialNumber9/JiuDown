@@ -540,8 +540,10 @@ fn load_x_cookies(ytdlp: &Path, config: &Config) -> Vec<BrowserCookie> {
             }
         }
     }
-    // 2. Saved OS-protected cookie file in data dir
-    if let Some(content) = read_protected_cookies() {
+    // 2. Saved OS-protected cookie file in data dir (legacy x-cookies or generic site_cookies)
+    if let Some(content) = read_protected_cookies()
+        .or_else(|| crate::site_cookies::load_site_cookies_netscape("x.com"))
+    {
         let cookies = parse_x_cookies_text(&content);
         if cookies.iter().any(|c| c.name == "auth_token" && !c.value.is_empty()) {
             return cookies;

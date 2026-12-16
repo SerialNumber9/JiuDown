@@ -9,7 +9,7 @@ use jiudown::{
     core::{self, Core, Event},
     magnet_search,
     model::{Link, State, Task},
-    paths, pixiv, routing, x_profile,
+    paths, pixiv, routing, site_cookies, x_profile,
 };
 use serde_json::{Value, json};
 
@@ -31,7 +31,7 @@ fn positional(args: &[String]) -> Option<String> {
             skip_next = false;
             continue;
         }
-        if matches!(arg.as_str(), "--out" | "--proxy" | "--cookie-browser" | "--cookies" | "--header" | "--port" | "--token" | "--timeout") {
+        if matches!(arg.as_str(), "--out" | "--proxy" | "--cookie-browser" | "--cookies" | "--header" | "--port" | "--token" | "--timeout" | "--site") {
             skip_next = true;
             continue;
         }
@@ -85,8 +85,8 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
     match command {
         "help" | "--help" | "-h" => Ok(json!({
             "binary": "jiudown-cli",
-            "commands": ["help", "doctor", "read", "probe", "x-profile", "x-auth", "pixiv", "magnet-search", "get"],
-            "flags": ["--out <dir>", "--proxy <url>", "--cookie-browser <browser>", "--cookies <path>", "--header <cookie>", "--dynamic"],
+            "commands": ["help", "doctor", "read", "probe", "auth", "x-profile", "x-auth", "pixiv", "magnet-search", "get"],
+            "flags": ["--out <dir>", "--proxy <url>", "--cookie-browser <browser>", "--cookies <path>", "--header <cookie>", "--site <domain>", "--dynamic"],
         })),
         "doctor" => {
             let (tx, _rx) = core::events();
@@ -97,6 +97,50 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
                 "core_available": engine.core_available(),
                 "ytdlp": engine.ytdlp().to_string_lossy(),
                 "ffmpeg": engine.ffmpeg().to_string_lossy(),
+            }))
+        }
+        "auth" => {
+            let site_arg = arg_value(rest, "--site");
+            if has_flag(rest, "--listen") {
+                let port: u16 = arg_value(rest, "--port")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(18427);
+                let timeout_secs: u64 = arg_value(rest, "--timeout")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(120);
+                let token = arg_value(rest, "--token")
+                    .filter(|t| t.trim().len() >= 8)
+                    .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+                eprintln!(
+                    "JiuDown Cookie Bridge listening on http://127.0.0.1:{port}/auth (timeout {timeout_secs}s)"
+                );
+                eprintln!("One-time pairing token: {token}");
+                let res = site_cookies::listen_auth_bridge(
+                    port,
+                    &token,
+                    site_arg.as_deref(),
+                    timeout_secs,
+                )?;
+                return Ok(json!({
+                    "site": res.site,
+                    "imported": res.imported,
+                    "port": port,
+                    "storage": site_cookies::storage_protection(),
+                    "path": res.path.to_string_lossy(),
+                }));
+            }
+            if has_flag(rest, "--clear") {
+                let cleared = site_cookies::clear_site_cookies(site_arg.as_deref())?;
+                return Ok(json!({
+                    "cleared": cleared,
+                    "storage": site_cookies::storage_protection(),
+                }));
+            }
+            let sites = site_cookies::list_authorized_sites();
+            Ok(json!({
+                "authorized_sites": sites,
+                "storage": site_cookies::storage_protection(),
+                "dir": site_cookies::cookies_dir().to_string_lossy(),
             }))
         }
         "x-auth" => {

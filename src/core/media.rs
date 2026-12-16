@@ -123,6 +123,14 @@ fn probe_once(
     referer: Option<&str>,
 ) -> Result<Resolved, String> {
     let mut command = root_command(&crate::runtime::prepare(exe)?, url, config, referer);
+    let _site_cookie_guard = if config.cookie_browser == "不使用" {
+        crate::site_cookies::temp_cookie_file_for_url(url)
+    } else {
+        None
+    };
+    if let Some(ref cookie_file) = _site_cookie_guard {
+        command.arg("--cookies").arg(cookie_file.path());
+    }
     command
         .args([
             "--socket-timeout",
@@ -302,6 +310,14 @@ fn download_once(
         .as_ref()
         .map(|resource| resource.referer.as_str());
     let mut command = root_command(&crate::runtime::prepare(exe)?, &link.url, config, referer);
+    let _site_cookie_guard = if config.cookie_browser == "不使用" {
+        crate::site_cookies::temp_cookie_file_for_url(&link.url)
+    } else {
+        None
+    };
+    if let Some(ref cookie_file) = _site_cookie_guard {
+        command.arg("--cookies").arg(cookie_file.path());
+    }
     let ffmpeg_path = crate::runtime::prepare(ffmpeg)?;
     command
         .arg("--newline")

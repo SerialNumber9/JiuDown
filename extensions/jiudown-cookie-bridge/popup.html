@@ -10,7 +10,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     body {
-      width: 300px;
+      width: 310px;
       margin: 0;
       padding: 14px;
       font-size: 13px;
@@ -43,7 +43,7 @@
       font-size: 12px;
     }
     input.port {
-      flex: 0 0 76px;
+      flex: 0 0 72px;
     }
     button {
       width: 100%;
@@ -71,17 +71,21 @@
 </head>
 <body>
   <h1>JiuDown Cookie Bridge</h1>
-  <div id="status" class="status">请输入终端显示的一次性配对 Token 后点击授权同步。</div>
+  <div id="status" class="status">请输入终端显示的一次性配对 Token，确认目标站点后点击授权同步。</div>
+
+  <div class="row">
+    <input id="site" type="text" value="" placeholder="目标站点域名（如 music.163.com / x.com）" />
+  </div>
 
   <div class="row">
     <input id="port" class="port" type="text" value="18427" placeholder="端口" />
     <input id="token" type="password" value="" placeholder="必填：一次性配对 Token" autocomplete="off" />
   </div>
 
-  <button id="syncBtn" class="primary" disabled>授权同步 X 登录态到本机 JiuDown</button>
+  <button id="syncBtn" class="primary" disabled>授权同步该站点 Cookie 到本机 JiuDown</button>
 
   <div class="hint">
-    仅在你主动点击按钮时读取 x.com 的 auth_token 与 ct0，通过一次性 Token 发送至本机 127.0.0.1，不写入剪贴板，不自动后台上传。
+    仅在你主动点击按钮且通过双向身份校验后，才读取所选单个站点的 Cookie 并发送至本机 127.0.0.1；不写入剪贴板，不后台上传。
   </div>
 
   <script src="popup.js"></script>
