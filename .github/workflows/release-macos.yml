@@ -15,8 +15,8 @@ permissions:
   contents: write
 
 jobs:
-  macos-arm64:
-    runs-on: macos-latest
+  macos-x86_64:
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -38,7 +38,7 @@ jobs:
           ./target/release/jiudown-cli help
           ./target/release/jiudown-cli doctor
 
-      - name: Package macOS arm64 archive
+      - name: Package macOS x86_64 archive
         id: pkg
         shell: bash
         run: |
@@ -50,7 +50,7 @@ jobs:
               TAG="dev-${GITHUB_SHA::7}"
             fi
           fi
-          DIR="JiuDown-${TAG}-macos-arm64"
+          DIR="JiuDown-${TAG}-macos-x86_64"
           ARCHIVE="${DIR}.tar.gz"
           mkdir -p "dist/${DIR}"
           cp target/release/jiudown target/release/jiudown-cli LICENSE README.md "dist/${DIR}/"
@@ -63,7 +63,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jiudown-macos-arm64
+          name: jiudown-macos-x86_64
           path: |
             ${{ steps.pkg.outputs.archive }}
             ${{ steps.pkg.outputs.archive }}.sha256
