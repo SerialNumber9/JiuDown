@@ -135,7 +135,11 @@ fn probe_once(
         .args(["--dump-single-json", "--skip-download", "--", url]);
     let output = crate::process::capture(command, None, Duration::from_secs(75), 16 * 1024 * 1024)?;
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        if stderr.contains("[netease:") && stderr.contains("No media links found") {
+            return Err("该网易云音乐曲目为 VIP/付费或受限内容，请提供已登录网易云音乐的浏览器 Cookie（设置中启用浏览器 Cookie 或 CLI 传入 --cookie-browser）后重试。".to_owned());
+        }
+        return Err(stderr);
     }
     let info: Value = serde_json::from_slice(&output.stdout).map_err(|error| error.to_string())?;
     if url::Url::parse(url).is_ok_and(|url| crate::routing::selected_x_video(&url))
@@ -185,6 +189,47 @@ fn read_info(info: &Value, url: &str) -> Resolved {
     levels.sort_by_key(|level| std::cmp::Reverse(level.height));
     let mut labels = std::collections::HashSet::new();
     levels.retain(|level| labels.insert(level.label.clone()));
+    if levels.is_empty() {
+        let mut audio_levels: Vec<(u32, Level)> = info["formats"]
+            .as_array()
+            .unwrap_or(&empty)
+            .iter()
+            .filter(|format| {
+                !is_video_format(format)
+                    && format["url"].as_str().is_some_and(|s| !s.is_empty())
+                    && format["format_id"].as_str().is_some_and(|s| !s.is_empty())
+            })
+            .map(|format| {
+                let abr = format["abr"]
+                    .as_f64()
+                    .or_else(|| format["tbr"].as_f64())
+                    .unwrap_or(0.0)
+                    .round() as u32;
+                let ext = format["ext"].as_str().unwrap_or("audio");
+                let fid = format["format_id"].as_str().unwrap_or("");
+                let label = if abr > 0 {
+                    format!("{abr} kbps ({ext})")
+                } else {
+                    format!("{fid} ({ext})")
+                };
+                (
+                    abr,
+                    Level {
+                        label,
+                        selector: fid.to_owned(),
+                        height: abr,
+                    },
+                )
+            })
+            .collect();
+        audio_levels.sort_by_key(|(abr, _)| std::cmp::Reverse(*abr));
+        let mut audio_labels = std::collections::HashSet::new();
+        for (_, level) in audio_levels {
+            if audio_labels.insert(level.label.clone()) {
+                levels.push(level);
+            }
+        }
+    }
     let images = gallery_entries(info["entries"].as_array().unwrap_or(&empty));
     Resolved {
         title: info["title"].as_str().unwrap_or(url).to_owned(),

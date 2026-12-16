@@ -202,7 +202,9 @@ fn run(command: &str, rest: &[String]) -> Result<Value, String> {
             let raw = positional(rest).ok_or_else(|| "URL or code is required".to_owned())?;
             let url = routing::first_url(&raw)
                 .ok_or_else(|| "no supported URL or catalog code found".to_owned())?;
-            config.web_scraping.enabled = true;
+            if command == "read" || has_flag(rest, "--page") || has_flag(rest, "--scrape-page") {
+                config.web_scraping.enabled = true;
+            }
             if has_flag(rest, "--dynamic") {
                 config.web_scraping.dynamic = true;
             }

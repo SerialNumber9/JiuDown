@@ -172,6 +172,8 @@ pub fn classify(link: &Link) -> Route {
         "mixcloud.com",
         "kuaishou.com",
         "acfun.cn",
+        "music.163.com",
+        "y.music.163.com",
     ]
     .iter()
     .any(|domain| host_matches(host, domain))
