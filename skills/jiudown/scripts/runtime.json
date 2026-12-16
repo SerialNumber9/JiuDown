@@ -1,12 +1,12 @@
 {
-  "tag": "v0.1.3",
+  "tag": "v0.1.4",
   "assets": [
     {
       "id": "core",
       "group": "core",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-core-windows-x64.zip",
-      "size": 2358013,
-      "sha256": "b7fa90a94625a3112a97051373f87eb6dec3349cfccb147580d45bb41bf4f5a7",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.4/jiudown-core-windows-x64.zip",
+      "size": 1893171,
+      "sha256": "efe0191df0f53abe4806748fc30b4068ad10affb850d3dc3613dd8ff5fbbe4fc",
       "files": {
         "jiudown-skill.exe": "8e2c4674c707c21b97a172b6206b0a1b5e675a8b7b8120cb4456ff4fae068afa",
         "LICENSE": "0736e85d54d484597a1aa86b54991d6519f03e7d41be9f63fe1c4f975bf782ad"
@@ -15,11 +15,11 @@
     {
       "id": "project",
       "group": "project",
-      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.3/jiudown-project-windows-x64-055bd63.zip",
-      "size": 3666818,
-      "sha256": "b8b759f0691cf0c0f3ccc66f7ef759e7b473c8e51c855bf9ae5493023d966b0a",
+      "url": "https://github.com/SerialNumber9/JiuDown/releases/download/v0.1.4/jiudown-project-windows-x64.zip",
+      "size": 2937117,
+      "sha256": "6ea1cc735e4b3d5cb159421dd1e649ca0bbb784f3ad9e5ce669625c24643e4ef",
       "files": {
-        "jiudown-cli.exe": "f12ec20d440bfd2dfb51b5f4f1459f7454d5ca21bbbe9ad9e2c28bd5c4f25af8"
+        "jiudown-cli.exe": "9bf29a1c75fd4f8453f0279f1e399b91f1cd128239b872dffbbe28683f537a7d"
       }
     },
     {
