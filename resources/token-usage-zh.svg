@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 322" width="820" height="322" role="img" aria-labelledby="title">
+  <title id="title">100 页网页短摘要的 token 用量</title>
+  <rect width="820" height="322" rx="16" fill="#101923"/>
+  <g font-family="Arial, Microsoft YaHei, sans-serif" fill="#f5f8fc">
+    <text x="26" y="38" font-size="22" font-weight="bold">输入 token</text>
+    <text x="794" y="38" text-anchor="end" font-size="24" font-weight="bold" fill="#54e6bc">−93.03%</text>
+    <text x="26" y="80" font-size="19">Codex 默认</text>
+    <rect x="164" y="62" width="477.33" height="22" rx="5" fill="#97b1d4"/>
+    <text x="794" y="80" font-size="20" font-weight="bold" text-anchor="end">751,118</text>
+    <text x="26" y="120" font-size="19">JiuDown</text>
+    <rect x="164" y="102" width="33.26" height="22" rx="5" fill="#54e6bc"/>
+    <text x="794" y="120" font-size="20" font-weight="bold" text-anchor="end">52,336</text>
+    <text x="26" y="188" font-size="22" font-weight="bold">输入与输出合计</text>
+    <text x="794" y="188" text-anchor="end" font-size="24" font-weight="bold" fill="#54e6bc">−85.96%</text>
+    <text x="26" y="230" font-size="19">Codex 默认</text>
+    <rect x="164" y="212" width="520.00" height="22" rx="5" fill="#97b1d4"/>
+    <text x="794" y="230" font-size="20" font-weight="bold" text-anchor="end">818,260</text>
+    <text x="26" y="270" font-size="19">JiuDown</text>
+    <rect x="164" y="252" width="72.98" height="22" rx="5" fill="#54e6bc"/>
+    <text x="794" y="270" font-size="20" font-weight="bold" text-anchor="end">114,843</text>
+  </g>
+  <path d="M26 161H794" stroke="#354453"/>
+</svg>

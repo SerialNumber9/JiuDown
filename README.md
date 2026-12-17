@@ -18,6 +18,8 @@
 
 JiuDown provides native plugins for **Codex, Claude Code and DeepSeek Harness (dsh)**. Antigravity loads the same [Skill](skills/jiudown/SKILL.md) through its Skills & Rules list. You can also use the Rust CLI or the [Windows and Linux desktop app](https://github.com/SerialNumber9/JiuDown/releases) independently.
 
+![100 short web summaries: 93.03% fewer input tokens and 85.96% fewer total tokens](resources/token-usage.svg)
+
 **Across 100 short web summaries, JiuDown reduced model input tokens by 93.03% and total input and output tokens by 85.96%** compared with the same model using Codex’s default page reader. These figures cover summary calls only, excluding agent orchestration and skill loading.
 
 Use `read URL --article` for a bounded excerpt. Add `--query "topic"` to prioritize relevant paragraphs or `--more` for more context.

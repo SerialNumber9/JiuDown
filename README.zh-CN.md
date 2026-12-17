@@ -18,6 +18,8 @@
 
 JiuDown 为 **Codex、Claude Code 和 DeepSeek Harness（dsh）** 提供原生插件。Antigravity 通过 Skills & Rules 加载同一份 [Skill](skills/jiudown/SKILL.md)。你也可以单独使用 Rust 命令行工具或 [Windows / Linux 桌面版](https://github.com/SerialNumber9/JiuDown/releases)。
 
+![100 页网页短摘要的输入 token 减少 93.03%，输入与输出合计减少 85.96%](resources/token-usage-zh.svg)
+
 **100 页网页短摘要实测，使用 JiuDown 相比使用 Codex 默认网页读取工具，同一模型的输入 token 减少 93.03%，输入与输出合计减少 85.96%。** 仅统计摘要调用，不含 Agent 调度和技能加载。
 
 用 `read URL --article` 提取精简正文。加 `--query "主题"` 优先读取相关段落，信息不足时加 `--more` 扩大阅读范围。
