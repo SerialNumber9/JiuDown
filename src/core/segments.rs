@@ -191,7 +191,7 @@ impl<'a> Transfer<'a> {
                 pipeline::MAX_IN_FLIGHT,
                 |idx| {
                     let (part, _) = all_parts[idx];
-                    let mut reply = open_part(http, link, part, None, 0)
+                    let reply = open_part(http, link, part, None, 0)
                         .map_err(|error| Failure::Transfer(format!("{protocol} 分片 {} {error}", idx + 1)))?;
                     if reply.length.is_some_and(|len| len > MAX_PIPELINE_SEGMENT_BYTES) {
                         return Err(Failure::Transfer(format!(
