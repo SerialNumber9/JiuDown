@@ -4,7 +4,7 @@
 
 # JiuDown
 
-**面向 AI Agent 的下载插件。读取网页、列出可下载资源，按需保存到本地。**
+**结构化抓取媒体时，AI Agent 不必反复写脚本，直接调用 JiuDown CLI 即可。**
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6.svg)](#)
@@ -16,6 +16,8 @@
 
 ---
 
+> 试着对 Agent 说「列出这个网页上的视频清晰度和字幕，等我选好再下载。」
+
 JiuDown 为 **Codex、Claude Code 和 DeepSeek Harness（dsh）** 提供原生插件。Antigravity 通过 Skills & Rules 加载同一份 [Skill](skills/jiudown/SKILL.md)。你也可以单独使用 Rust 命令行工具或 [Windows / Linux 桌面版](https://github.com/SerialNumber9/JiuDown/releases)。
 
 ![100 页网页短摘要的输入 token 减少 93.03%，输入与输出合计减少 85.96%](resources/token-usage-zh.svg)
@@ -23,8 +25,6 @@ JiuDown 为 **Codex、Claude Code 和 DeepSeek Harness（dsh）** 提供原生�
 **100 页网页短摘要实测，使用 JiuDown 相比使用 Codex 默认网页读取工具，同一模型的输入 token 减少 93.03%，输入与输出合计减少 85.96%。** 仅统计摘要调用，不含 Agent 调度和技能加载。
 
 用 `read URL --article` 提取精简正文。加 `--query "主题"` 优先读取相关段落，信息不足时加 `--more` 扩大阅读范围。
-
-> 试着对 Agent 说「列出这个网页上的视频清晰度和字幕，等我选好再下载。」
 
 ## 安装到当前 Agent
 
