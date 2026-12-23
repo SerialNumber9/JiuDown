@@ -606,7 +606,7 @@ fn download(
 ) -> Result<PathBuf, String> {
     let out_dir = PathBuf::from(&config.download_dir);
     fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
-    let direct = matches!(link.format(), "mp4" | "mp3");
+    let direct = link.format() == "mp4" || link.audio();
     // Media discovered on a page may require that page as its Referer.
     let template = out_dir.join("%(title).120B.%(ext)s");
     let mut command = worker_command(exe);
@@ -646,14 +646,7 @@ fn download(
     command
         .arg("--playlist-end")
         .arg(config.playlist_limit.to_string());
-    if link.audio() {
-        if direct {
-            command.args(["-x", "--audio-format", link.format()]);
-            if link.channel_index == 0 {
-                command.args(["--postprocessor-args", "-ac 1"]);
-            }
-        }
-    }
+    apply_audio_export(&mut command, link);
     command
         .arg("--print")
         .arg("after_move:filepath")
@@ -702,6 +695,19 @@ fn download(
         return Ok(final_path);
     }
     convert_output(&final_path, ffmpeg, link, id, tx)
+}
+
+fn apply_audio_export(command: &mut Command, link: &Link) {
+    if !link.audio() {
+        return;
+    }
+    let channels = if link.channel_index == 0 {
+        "ExtractAudio+ffmpeg_o:-ac 1"
+    } else {
+        "ExtractAudio+ffmpeg_o:-ac 2"
+    };
+    command.args(["-x", "--audio-format", link.format()]);
+    command.args(["--postprocessor-args", channels]);
 }
 
 fn convert_output(

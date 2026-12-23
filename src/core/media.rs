@@ -303,7 +303,7 @@ fn download_once(
 ) -> Result<PathBuf, String> {
     let out_dir = PathBuf::from(&config.download_dir);
     fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
-    let direct = matches!(link.format(), "mp4" | "mp3");
+    let direct = link.format() == "mp4" || link.audio();
     let template = out_dir.join("%(title).120B.%(ext)s");
     let referer = link
         .page_resource
@@ -340,12 +340,7 @@ fn download_once(
             .arg(format!("{}K", config.speed_limit));
     }
     apply_youtube_acceleration(&mut command, &link.url, config);
-    if link.audio() && direct {
-        command.args(["-x", "--audio-format", link.format()]);
-        if link.channel_index == 0 {
-            command.args(["--postprocessor-args", "-ac 1"]);
-        }
-    }
+    apply_audio_export(&mut command, link);
     if config.download_subtitles {
         command.args(["--write-subs", "--write-auto-subs", "--sub-format", "srt/best"]);
     }
@@ -401,6 +396,19 @@ fn download_once(
         return Ok(final_path);
     }
     convert_output(&final_path, &ffmpeg_path, link, id, tx)
+}
+
+fn apply_audio_export(command: &mut Command, link: &Link) {
+    if !link.audio() {
+        return;
+    }
+    let channels = if link.channel_index == 0 {
+        "ExtractAudio+ffmpeg_o:-ac 1"
+    } else {
+        "ExtractAudio+ffmpeg_o:-ac 2"
+    };
+    command.args(["-x", "--audio-format", link.format()]);
+    command.args(["--postprocessor-args", channels]);
 }
 
 fn is_youtube_url(url: &str) -> bool {
@@ -481,6 +489,27 @@ fn parse_progress(line: &str) -> Option<TaskPatch> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audio_export_sets_format_and_channels() {
+        for (index, format) in [(2, "mp3"), (3, "wav")] {
+            for channel in 0..=1 {
+                let mut link = Link::new("https://example.com/video".into(), index);
+                link.channel_index = channel;
+                let mut command = Command::new("yt-dlp");
+                apply_audio_export(&mut command, &link);
+                let args: Vec<_> = command.get_args().collect();
+                let expected = format!("ExtractAudio+ffmpeg_o:-ac {}", channel + 1);
+                assert_eq!(
+                    args,
+                    ["-x", "--audio-format", format, "--postprocessor-args", &expected]
+                );
+            }
+        }
+        let mut command = Command::new("yt-dlp");
+        apply_audio_export(&mut command, &Link::new("https://example.com/video".into(), 0));
+        assert_eq!(command.get_args().count(), 0);
+    }
 
     #[test]
     fn unreadable_session_retries_public_once_without_mutating_settings() {
